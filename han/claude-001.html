@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>江戸時代の藩 × 現在の都道府県マップ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  html,body{height:100%;margin:0}
+  #map{height:100%}
+  #status{position:absolute;z-index:1000;top:10px;left:50px;background:#fffd;padding:6px 10px;border-radius:6px;font:13px sans-serif}
+  .pop b{font-size:15px}
+  .pop .f{color:#444;margin:2px 0 6px;font-size:12px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="status">データ読み込み中…</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js"></script>
+<script>
+// [藩名, 緯度, 経度(城下町), 特徴]  ※主要藩のみ。ここに行を足せば藩を追加できます
+const HAN = [
+["松前藩",41.43,140.11,"蝦夷地唯一の藩。アイヌとの交易独占"],
+["弘前藩",40.61,140.46,"津軽氏。ねぷた祭とりんごの地"],
+["盛岡藩",39.70,141.15,"南部氏。南部馬と南部鉄器"],
+["仙台藩",38.25,140.85,"伊達政宗が開藩。62万石の大藩"],
+["秋田藩",39.72,140.10,"佐竹氏。秋田杉と鉱山が財源"],
+["庄内藩",38.74,139.83,"酒井氏。米どころで藩政は名君揃い"],
+["山形藩",38.25,140.33,"譜代・外様が入れ替わった最上の地"],
+["米沢藩",37.91,140.12,"上杉鷹山の藩政改革で有名"],
+["会津藩",37.49,139.93,"松平氏。幕末の白虎隊の悲劇"],
+["白河藩",37.12,140.21,"松平定信の藩。南湖公園を造営"],
+["水戸藩",36.37,140.47,"徳川御三家。水戸学と尊王思想"],
+["宇都宮藩",36.56,139.88,"譜代の要地。日光街道の拠点"],
+["高崎藩",36.32,139.01,"譜代。中山道の要衝"],
+["前橋藩",36.39,139.06,"生糸産業で栄えた"],
+["川越藩",35.92,139.49,"江戸の北の守り。「小江戸」"],
+["忍藩",36.13,139.46,"阿部氏。水に囲まれた「浮き城」"],
+["佐倉藩",35.72,140.22,"老中輩出。蘭学の中心地"],
+["小田原藩",35.25,139.15,"大久保氏。箱根の関所を守る"],
+["新発田藩",37.95,139.33,"溝口氏。外様ながら越後で存続"],
+["長岡藩",37.45,138.85,"牧野氏。「米百俵」の精神"],
+["高田藩",37.10,138.25,"松平氏。北国街道の要所"],
+["富山藩",36.70,137.21,"加賀藩の支藩。越中富山の薬売り"],
+["加賀藩",36.56,136.66,"前田氏。百万石の大藩、工芸文化"],
+["福井藩",36.06,136.22,"越前松平氏。松平春嶽の改革"],
+["松本藩",36.24,137.97,"国宝・松本城の城下町"],
+["諏訪藩",36.05,138.11,"諏訪氏。諏訪大社の神官の家柄"],
+["掛川藩",34.77,138.01,"東海道の要衝。掛川城"],
+["浜松藩",34.71,137.73,"出世城。老中を多く輩出"],
+["岡崎藩",34.95,137.17,"徳川家康の生誕地"],
+["尾張藩",35.18,136.90,"徳川御三家筆頭。名古屋城"],
+["津藩",34.73,136.51,"藤堂氏。築城の名手・高虎の藩"],
+["彦根藩",35.27,136.25,"井伊氏。譜代筆頭、大老井伊直弼"],
+["大和郡山藩",34.65,135.78,"柳沢氏。金魚養殖で知られる"],
+["紀州藩",34.23,135.17,"徳川御三家。8代吉宗を輩出"],
+["姫路藩",34.84,134.69,"酒井氏。世界遺産・姫路城"],
+["赤穂藩",34.75,134.39,"忠臣蔵の舞台。塩の産地"],
+["岡山藩",34.66,133.93,"池田氏。藩校・閑谷学校"],
+["津山藩",35.07,134.00,"森氏、のち松平氏。洋学者を多数輩出"],
+["鳥取藩",35.50,134.23,"池田氏。因幡・伯耆32万石"],
+["松江藩",35.47,133.05,"松平不昧公。茶の湯文化"],
+["広島藩",34.40,132.46,"浅野氏。安芸42万石の大藩"],
+["福山藩",34.49,133.36,"阿部氏。老中阿部正弘を輩出"],
+["津和野藩",34.47,131.77,"亀井氏。国学・蘭学の学問の藩"],
+["萩藩",34.41,131.40,"長州藩。毛利氏。倒幕・維新の原動力"],
+["徳島藩",34.07,134.55,"蜂須賀氏。藍(阿波藍)と阿波踊り"],
+["高松藩",34.35,134.05,"水戸徳川家の分家。栗林公園"],
+["松山藩",33.84,132.77,"松平(久松)氏。現存天守"],
+["宇和島藩",33.22,132.56,"伊達宗城。蘭学・造船に熱心"],
+["土佐藩",33.56,133.53,"山内氏。坂本龍馬ら志士を輩出"],
+["福岡藩",33.59,130.40,"黒田氏。博多の商業と黒田節"],
+["久留米藩",33.32,130.51,"有馬氏。水天宮と久留米絣"],
+["佐賀藩",33.25,130.30,"鍋島氏。反射炉・アームストロング砲"],
+["対馬藩",34.20,129.29,"宗氏。朝鮮との外交・貿易窓口"],
+["平戸藩",33.37,129.55,"松浦氏。南蛮貿易の旧拠点"],
+["大村藩",32.91,129.96,"大村氏。日本初のキリシタン大名家"],
+["島原藩",32.79,130.37,"松平氏。島原の乱の舞台"],
+["熊本藩",32.81,130.71,"細川氏。加藤清正築城の熊本城"],
+["人吉藩",32.21,130.76,"相良氏。鎌倉から続く稀有な藩"],
+["中津藩",33.60,131.19,"奥平氏。福沢諭吉の出身藩"],
+["延岡藩",32.58,131.66,"内藤氏。日向の主要譜代藩"],
+["飫肥藩",31.60,131.35,"伊東氏。飫肥杉と造船"],
+["薩摩藩",31.60,130.56,"島津氏。77万石、琉球を支配"],
+["琉球王国",26.22,127.72,"王国。薩摩藩の支配下で中国とも朝貢"]
+];
+
+const map = L.map('map').setView([36.5,136.5],5);
+map.createPane('hanPane').style.zIndex = 410;
+map.createPane('prefPane').style.zIndex = 420;
+
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  {maxZoom:18, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+const hanLayer = L.layerGroup().addTo(map);
+const prefLayer = L.layerGroup().addTo(map);
+L.control.layers(null, {
+  "🗺 OpenStreetMap(ベース)": osm,
+  "🏯 江戸時代の藩(近似)": hanLayer,
+  "📍 現在の都道府県": prefLayer
+}, {collapsed:false}).addTo(map);
+
+const status = document.getElementById('status');
+let prefs = [];
+
+// 藩の色(名前から決定)
+const color = i => `hsl(${(i*47)%360},65%,60%)`;
+
+fetch('https://raw.githubusercontent.com/dataofjapan/land/master/japan.geojson')
+  .then(r => r.json())
+  .then(gj => {
+    prefs = gj.features;
+    L.geoJSON(gj, {pane:'prefPane', interactive:false,
+      style:{color:'#222', weight:1.5, fill:false}}).addTo(prefLayer);
+    buildHan();
+    status.textContent = '地図をクリックすると藩名・都道府県名を表示します';
+  })
+  .catch(() => { status.textContent = '都道府県データの読み込みに失敗しました(ネット接続を確認)'; });
+
+function buildHan(){
+  // 城下町を母点にしたボロノイ分割で藩域を近似し、陸地でクリップ
+  const pts = HAN.map(h => [h[2], h[1]]);
+  const vor = d3.Delaunay.from(pts).voronoi([120,22,150,47]);
+  let land = null;
+  try {
+    prefs.forEach(f => { land = land ? turf.union(land, f) : f; });
+  } catch(e) { land = null; }
+  HAN.forEach((h,i) => {
+    const ring = vor.cellPolygon(i);
+    if(!ring) return;
+    let feat = turf.polygon([ring]);
+    if(land){ try { feat = turf.intersect(feat, land) || null; } catch(e){} }
+    if(!feat) return;
+    L.geoJSON(feat, {pane:'hanPane', interactive:false,
+      style:{color:'#fff', weight:1, fillColor:color(i), fillOpacity:.5}}).addTo(hanLayer);
+  });
+}
+
+function nearestHan(lat,lng){
+  const k = Math.cos(lat*Math.PI/180);
+  let best=null, bd=1e9;
+  HAN.forEach(h => {
+    const d = (h[1]-lat)**2 + ((h[2]-lng)*k)**2;
+    if(d<bd){bd=d; best=h;}
+  });
+  return best;
+}
+
+map.on('click', e => {
+  const {lat,lng} = e.latlng;
+  const pt = turf.point([lng,lat]);
+  const pref = prefs.find(f => turf.booleanPointInPolygon(pt,f));
+  let html;
+  if(!pref){
+    html = '<div class="pop">この地点は海上・範囲外です</div>';
+  } else {
+    const h = nearestHan(lat,lng);
+    html = `<div class="pop"><b>${h[0]}</b><div class="f">${h[3]}</div>` +
+           `現在の都道府県:<b>${pref.properties.nam_ja}</b></div>`;
+  }
+  L.popup().setLatLng(e.latlng).setContent(html).openOn(map);
+});
+</script>
+</body>
+</html>

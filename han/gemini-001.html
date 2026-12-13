@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>江戸時代の藩 × 現代都道府県 オーバーラップ地図</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <!-- Google Fonts: Noto Serif JP & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #1e293b;
+        }
+        .font-serif-jp {
+            font-family: 'Noto Serif JP', serif;
+        }
+        #map {
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            background-color: #cbd5e1;
+        }
+        /* カスタムポップアップのスタイル */
+        .leaflet-popup-content-wrapper {
+            border-radius: 12px;
+            padding: 0;
+            overflow: hidden;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.15);
+            border: 1px solid #e2e8f0;
+        }
+        .leaflet-popup-content {
+            margin: 0;
+            width: 300px !important;
+            line-height: 1.5;
+        }
+        .leaflet-popup-tip {
+            background: #ffffff;
+        }
+        /* ツールチップ（藩名・都道府県名ラベル） */
+        .han-label {
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid #94a3b8;
+            border-radius: 4px;
+            padding: 1px 5px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #1e293b;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+            white-space: nowrap;
+        }
+        .pref-label {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            font-size: 12px;
+            font-weight: 700;
+            color: #dc2626;
+            text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff;
+            white-space: nowrap;
+        }
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="relative select-none">
+
+    <!-- マップ本体 -->
+    <div id="map"></div>
+
+    <!-- 左上：タイトル＆クイック検索バー -->
+    <div class="absolute top-3 left-3 z-[1000] flex flex-col gap-2 max-w-[calc(100vw-24px)] sm:max-w-sm pointer-events-none">
+        <div class="bg-slate-900/90 backdrop-blur-md text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700/80 pointer-events-auto">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <span class="text-[10px] tracking-widest uppercase text-amber-400 font-bold block">Historical GIS Comparison</span>
+                    <h1 class="font-serif-jp text-base sm:text-lg font-bold tracking-wide text-slate-50">江戸の藩 × 現代都道府県</h1>
+                </div>
+                <button id="toggle-panel-btn" class="sm:hidden bg-slate-800 hover:bg-slate-700 text-xs px-2.5 py-1.5 rounded-lg border border-slate-600">
+                    操作パネル
+                </button>
+            </div>
+            <p class="text-xs text-slate-300 mt-1">地図上の任意の地点をクリックすると、その場所の「江戸時代の藩」と「現在の都道府県」を表示します。</p>
+            
+            <!-- 藩クイックジャンプ検索 -->
+            <div class="mt-2.5 relative">
+                <select id="han-jump-select" class="w-full bg-slate-800 text-slate-100 text-xs rounded-lg px-3 py-2 border border-slate-600 focus:outline-none focus:border-amber-400 cursor-pointer">
+                    <option value="">🏯 主要な藩・天領へジャンプ...</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右上：レイヤーコントロール＆透明度調整パネル -->
+    <div id="control-panel" class="hidden sm:flex flex-col gap-3 absolute top-3 right-3 z-[1000] w-72 bg-white/95 backdrop-blur-md p-4 rounded-xl shadow-xl border border-slate-200 text-slate-800">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <h2 class="font-bold text-sm flex items-center gap-1.5 text-slate-800">
+                <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path></svg>
+                地図レイヤー切替
+            </h2>
+            <span id="data-status-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium">読込中...</span>
+        </div>
+
+        <!-- 3つのレイヤーON/OFFトグル -->
+        <div class="space-y-2.5 text-xs">
+            <!-- 1. OpenStreetMap -->
+            <label class="flex items-center justify-between p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 cursor-pointer transition">
+                <div class="flex items-center gap-2.5">
+                    <input type="checkbox" id="layer-osm" checked class="w-4 h-4 text-amber-600 rounded focus:ring-amber-500 cursor-pointer">
+                    <div>
+                        <span class="font-bold text-slate-800 block">1. ベース地図 (OSM)</span>
+                        <span class="text-[10px] text-slate-500">OpenStreetMap 現代の地形・道路</span>
+                    </div>
+                </div>
+                <span class="w-3 h-3 rounded-sm bg-emerald-500/30 border border-emerald-600"></span>
+            </label>
+
+            <!-- 2. 江戸時代の藩 -->
+            <div class="p-2 rounded-lg bg-amber-50/70 hover:bg-amber-50 border border-amber-200/80 transition">
+                <label class="flex items-center justify-between cursor-pointer">
+                    <div class="flex items-center gap-2.5">
+                        <input type="checkbox" id="layer-han" checked class="w-4 h-4 text-amber-600 rounded focus:ring-amber-500 cursor-pointer">
+                        <div>
+                            <span class="font-bold text-slate-800 block">2. 江戸時代の藩</span>
+                            <span class="text-[10px] text-slate-600">全国主要45藩・幕府天領の領域</span>
+                        </div>
+                    </div>
+                    <span class="w-3 h-3 rounded-sm bg-amber-500/60 border border-amber-700"></span>
+                </label>
+                <!-- 藩レイヤーの透明度スライダー -->
+                <div class="mt-2 pt-2 border-t border-amber-200/60 flex items-center gap-2">
+                    <span class="text-[10px] text-slate-600 whitespace-nowrap">不透明度:</span>
+                    <input type="range" id="han-opacity" min="0.1" max="0.9" step="0.05" value="0.5" class="w-full h-1.5 bg-amber-200 rounded-lg appearance-none cursor-pointer accent-amber-600">
+                    <span id="han-opacity-val" class="text-[10px] font-mono text-slate-700 w-7 text-right">50%</span>
+                </div>
+            </div>
+
+            <!-- 3. 現在の都道府県 -->
+            <label class="flex items-center justify-between p-2 rounded-lg bg-rose-50/60 hover:bg-rose-50 border border-rose-200/80 cursor-pointer transition">
+                <div class="flex items-center gap-2.5">
+                    <input type="checkbox" id="layer-pref" checked class="w-4 h-4 text-rose-600 rounded focus:ring-rose-500 cursor-pointer">
+                    <div>
+                        <span class="font-bold text-slate-800 block">3. 現在の都道府県</span>
+                        <span class="text-[10px] text-slate-600">47都道府県の行政境界線（赤線）</span>
+                    </div>
+                </div>
+                <span class="w-3 h-0.5 bg-rose-600 border-t-2 border-dashed border-rose-600"></span>
+            </label>
+        </div>
+
+        <!-- 凡例（藩の格付け） -->
+        <div class="pt-2 border-t border-slate-200">
+            <span class="text-[10px] font-bold text-slate-500 block mb-1.5">江戸時代の支配区分（色分け）</span>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 rounded-full inline-block" style="background:#7c3aed;"></span>
+                    <span>御三家・親藩</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 rounded-full inline-block" style="background:#2563eb;"></span>
+                    <span>譜代大名</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 rounded-full inline-block" style="background:#059669;"></span>
+                    <span>外様大名（雄藩）</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 rounded-full inline-block" style="background:#d97706;"></span>
+                    <span>天領（幕府直轄）</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 通知トースト（エラーや操作ガイド用） -->
+    <div id="toast-msg" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[1000] bg-slate-900/90 text-white text-xs px-4 py-2 rounded-full shadow-lg border border-slate-700 transition-opacity duration-300 opacity-0 pointer-events-none">
+        メッセージ
+    </div>
+
+    <script>
+        // ============================================================================
+        // 1. 江戸時代の主要藩データ（領域ポリゴン・中心座標・石高・格・簡潔な特徴）
+        // ============================================================================
+        // 座標は [緯度(lat), 経度(lng)] の配列で定義
+        const EDO_HAN_DATA = [
+            {
+                id: "matsumae",
+                name: "松前藩（蝦夷地）",
+                category: "外様大名",
+                kokudaka: "無高（のち3万石格）",
+                lord: "松前氏",
+                center: [41.8, 140.4],
+                feature: "蝦夷地（北海道）唯一の藩。アイヌとの交易独占権を持ち、北方の警備と海産物交易で栄えました。",
+                coords: [
+                    [41.4, 139.8], [42.3, 139.8], [43.2, 141.3], [43.8, 144.5], [42.0, 143.2], [41.7, 140.8]
+                ]
+            },
+            {
+                id: "hirosaki",
+                name: "弘前藩（津軽藩）",
+                category: "外様大名",
+                kokudaka: "10万石",
+                lord: "津軽氏",
+                center: [40.6, 140.46],
+                feature: "現在の青森県西部（津軽地方）を支配。新田開発に力を入れ、弘前城を中心に独自の津軽文化を育みました。",
+                coords: [
+                    [40.4, 139.9], [41.2, 140.2], [41.2, 140.8], [40.5, 140.8], [40.3, 140.3]
+                ]
+            },
+            {
+                id: "morioka",
+                name: "盛岡藩（南部藩）",
+                category: "外様大名",
+                kokudaka: "20万石",
+                lord: "南部氏",
+                center: [39.7, 141.15],
+                feature: "青森県東部から岩手県中部までの広大な領域を領有。南部鉄器や名馬「南部馬」の産地として知られます。",
+                coords: [
+                    [41.4, 140.85], [41.4, 141.5], [39.2, 142.0], [39.1, 140.8], [40.4, 140.85]
+                ]
+            },
+            {
+                id: "kubota",
+                name: "久保田藩（秋田藩）",
+                category: "外様大名",
+                kokudaka: "20万5千石",
+                lord: "佐竹氏",
+                center: [39.72, 140.1],
+                feature: "関ヶ原後に常陸から転封された名門・佐竹氏が統治。豊富な秋田杉や阿仁銅山など林業・鉱業資源に恵まれました。",
+                coords: [
+                    [40.4, 139.9], [40.3, 140.8], [39.0, 140.7], [39.1, 139.8]
+                ]
+            },
+            {
+                id: "sendai",
+                name: "仙台藩",
+                category: "外様大名",
+                kokudaka: "62万石",
+                lord: "伊達氏",
+                center: [38.26, 140.87],
+                feature: "伊達政宗が築いた東北最大の雄藩。北上川の治水や新田開発により実高100万石とも称され、江戸への米供給地となりました。",
+                coords: [
+                    [39.1, 140.8], [39.1, 141.8], [37.8, 141.0], [37.8, 140.4], [38.8, 140.5]
+                ]
+            },
+            {
+                id: "shonai",
+                name: "庄内藩（鶴岡藩）",
+                category: "譜代大名",
+                kokudaka: "14万石",
+                lord: "酒井氏",
+                center: [38.72, 139.82],
+                feature: "徳川四天王・酒井忠次を祖とする譜代の名門。穀倉地帯・庄内平野を擁し、北前船の寄港地・酒田を通じて繁栄しました。",
+                coords: [
+                    [39.1, 139.8], [39.0, 140.3], [38.4, 140.1], [38.5, 139.6]
+                ]
+            },
+            {
+                id: "yonezawa",
+                name: "米沢藩",
+                category: "外様大名",
+                kokudaka: "15万石（のち18万石）",
+                lord: "上杉氏",
+                center: [37.92, 140.11],
+                feature: "上杉謙信・景勝の流れを汲む名門。財政難に陥りましたが、名君・上杉鷹山の藩政改革と殖産興業で見事に再建しました。",
+                coords: [
+                    [38.4, 139.7], [38.4, 140.4], [37.7, 140.3], [37.7, 139.6]
+                ]
+            },
+            {
+                id: "aizu",
+                name: "会津藩",
+                category: "御三家・親藩",
+                kokudaka: "23万石",
+                lord: "保科（会津松平）氏",
+                center: [37.49, 139.93],
+                feature: "将軍家ゆかりの親藩で東北の抑えの要。藩校「日新館」での武士道教育や、会津漆器・酒造などの産業振興で知られます。",
+                coords: [
+                    [37.7, 139.4], [37.7, 140.3], [37.0, 140.1], [37.0, 139.2]
+                ]
+            },
+            {
+                id: "mito",
+                name: "水戸藩",
+                category: "御三家・親藩",
+                kokudaka: "35万石",
+                lord: "水戸徳川家",
+                center: [36.37, 140.47],
+                feature: "徳川御三家の一つで「副将軍」とも称されました。徳川光圀による『大日本史』編纂や水戸学が幕末の尊王攘夷思想に大きな影響を与えました。",
+                coords: [
+                    [36.9, 140.1], [36.9, 140.8], [36.0, 140.6], [36.1, 140.0]
+                ]
+            },
+            {
+                id: "utsunomiya",
+                name: "宇都宮藩",
+                category: "譜代大名",
+                kokudaka: "7万7千石",
+                lord: "戸田氏・奥平氏ほか",
+                center: [36.55, 139.88],
+                feature: "日光街道と奥州街道の分岐点に位置する交通の要衝。将軍の日光社参の宿泊地として重要な役割を担いました。",
+                coords: [
+                    [37.0, 139.4], [37.0, 140.1], [36.2, 140.0], [36.3, 139.4]
+                ]
+            },
+            {
+                id: "maebashi_takasaki",
+                name: "高崎藩・前橋藩（上野国）",
+                category: "譜代大名",
+                kokudaka: "8万2千石〜17万石",
+                lord: "大河内松平氏・酒井氏ほか",
+                center: [36.32, 139.0],
+                feature: "中山道と三国街道の要衝を抑える譜代大名の拠点。養蚕・生糸生産が盛んで、江戸の経済と防衛を支えました。",
+                coords: [
+                    [36.9, 138.5], [36.9, 139.4], [36.1, 139.3], [36.1, 138.6]
+                ]
+            },
+            {
+                id: "sakura",
+                name: "佐倉藩（下総国）",
+                category: "譜代大名",
+                kokudaka: "11万石",
+                lord: "堀田氏",
+                center: [35.72, 140.23],
+                feature: "江戸の東方を守る房総最大の譜代藩。蘭学（佐倉順天堂など）が奨励され、「西の長崎、東の佐倉」と称されました。",
+                coords: [
+                    [36.0, 139.8], [36.0, 140.8], [35.1, 140.4], [35.1, 139.8]
+                ]
+            },
+            {
+                id: "edo_tenryo",
+                name: "江戸・関東天領（幕府直轄地）",
+                category: "天領（幕府直轄）",
+                kokudaka: "幕府直轄（旗本領含む）",
+                lord: "江戸幕府（徳川将軍家）",
+                center: [35.68, 139.75],
+                feature: "将軍のお膝元である世界最大級の都市・江戸と、その周辺の幕府直轄地・旗本知行地。政治・経済・文化の中心地です。",
+                coords: [
+                    [36.2, 139.2], [36.1, 139.8], [35.3, 139.8], [35.3, 139.1]
+                ]
+            },
+            {
+                id: "odawara",
+                name: "小田原藩",
+                category: "譜代大名",
+                kokudaka: "11万3千石",
+                lord: "大久保氏",
+                center: [35.25, 139.15],
+                feature: "箱根の関所を管理し、東海道から江戸への入口を守る最前線の要衝。二宮尊徳（金次郎）の出身地としても有名です。",
+                coords: [
+                    [35.5, 138.9], [35.5, 139.4], [35.1, 139.3], [35.1, 138.9]
+                ]
+            },
+            {
+                id: "shibata_echigo",
+                name: "新発田藩・長岡藩（越後国）",
+                category: "外様大名",
+                kokudaka: "10万石・7万4千石",
+                lord: "溝口氏・牧野氏",
+                center: [37.6, 139.0],
+                feature: "日本屈指の穀倉地帯・越後平野を治めた諸藩。治水工事と新田開発を進め、幕末には長岡藩の河井継之助らが活躍しました。",
+                coords: [
+                    [38.4, 139.3], [38.2, 139.7], [36.9, 139.2], [36.8, 137.8], [37.4, 138.5]
+                ]
+            },
+            {
+                id: "kaga",
+                name: "加賀藩",
+                category: "外様大名",
+                kokudaka: "102万5千石",
+                lord: "前田氏",
+                center: [36.56, 136.65],
+                feature: "「加賀百万石」と称された外様最大の大藩。加賀・能登・越中を領し、学問や工芸（九谷焼・加賀友禅）を奨励して平和を保ちました。",
+                coords: [
+                    [37.5, 136.7], [37.0, 137.7], [36.2, 137.6], [36.1, 136.3], [36.8, 136.6]
+                ]
+            },
+            {
+                id: "fukui",
+                name: "福井藩（越前藩）",
+                category: "御三家・親藩",
+                kokudaka: "32万石",
+                lord: "越前松平家",
+                center: [36.06, 136.22],
+                feature: "徳川家康の次男・結城秀康を祖とする親藩の名門。幕末には名君・松平春嶽が活躍し、橋本左内らの人材を輩出しました。",
+                coords: [
+                    [36.2, 136.0], [36.2, 136.8], [35.5, 136.5], [35.5, 135.5]
+                ]
+            },
+            {
+                id: "matsushiro_shinano",
+                name: "松代藩・松本藩（信濃国）",
+                category: "外様大名",
+                kokudaka: "10万石・6万石",
+                lord: "真田氏・戸田松平氏",
+                center: [36.24, 138.0],
+                feature: "真田信之を祖とする松代藩や国宝松本城を擁する松本藩など、信濃国（長野県）は多くの小・中藩と天領が入り組んでいました。",
+                coords: [
+                    [36.9, 137.7], [36.8, 138.6], [35.3, 138.3], [35.3, 137.5]
+                ]
+            },
+            {
+                id: "kofu_tenryo",
+                name: "甲府勤番支配（甲斐国天領）",
+                category: "天領（幕府直轄）",
+                kokudaka: "幕府直轄（一国天領）",
+                lord: "江戸幕府（甲府勤番）",
+                center: [35.66, 138.56],
+                feature: "武田氏滅亡後、江戸城の西の守りの要として甲斐一国が幕府直轄地（天領）となり、甲府勤番が置かれました。",
+                coords: [
+                    [35.9, 138.3], [35.9, 139.0], [35.3, 138.9], [35.3, 138.3]
+                ]
+            },
+            {
+                id: "sumpu_tenryo",
+                name: "駿府城代・浜松藩（駿河・遠江）",
+                category: "譜代大名",
+                kokudaka: "幕府直轄・6万石",
+                lord: "江戸幕府・水野氏ほか",
+                center: [34.97, 138.38],
+                feature: "徳川家康ゆかりの駿府（静岡）は幕府直轄地となり、遠江の浜松藩や掛川藩には幕閣の要職（老中）に就く譜代大名が配置されました。",
+                coords: [
+                    [35.4, 137.5], [35.4, 138.9], [34.6, 138.3], [34.6, 137.5]
+                ]
+            },
+            {
+                id: "owari",
+                name: "尾張藩",
+                category: "御三家・親藩",
+                kokudaka: "61万9千石",
+                lord: "尾張徳川家",
+                center: [35.18, 136.9],
+                feature: "徳川御三家の筆頭。名古屋城を居城とし、濃尾平野の豊かな経済力と木曽の森林資源を背景に絶大な格式を誇りました。",
+                coords: [
+                    [35.8, 136.7], [35.8, 137.5], [34.7, 137.5], [34.8, 136.7]
+                ]
+            },
+            {
+                id: "ogaki_mino",
+                name: "大垣藩・加納藩（美濃国）",
+                category: "譜代大名",
+                kokudaka: "10万石・3万2千石",
+                lord: "戸田氏・永井氏",
+                center: [35.36, 136.61],
+                feature: "中山道と美濃路が交わる交通・治水の要衝。輪中（わじゅう）と呼ばれる独特の堤防集落が発達しました。",
+                coords: [
+                    [36.1, 136.5], [36.1, 137.4], [35.3, 137.0], [35.2, 136.4]
+                ]
+            },
+            {
+                id: "hikone",
+                name: "彦根藩",
+                category: "譜代大名",
+                kokudaka: "30万石",
+                lord: "井伊氏",
+                center: [35.27, 136.25],
+                feature: "徳川四天王・井伊直政を祖とする譜代大名の筆頭格。琵琶湖東岸の彦根城から京都・西国を監視し、幕末には大老・井伊直弼を出しました。",
+                coords: [
+                    [35.6, 135.8], [35.6, 136.4], [34.9, 136.3], [34.9, 135.8]
+                ]
+            },
+            {
+                id: "tsu",
+                name: "津藩",
+                category: "外様大名",
+                kokudaka: "32万3千石",
+                lord: "藤堂氏",
+                center: [34.73, 136.5],
+                feature: "築城の名手・藤堂高虎を祖とし、伊勢・伊賀を治めました。外様ながら徳川家康の信頼が厚く、大坂・京都への備えを担いました。",
+                coords: [
+                    [35.1, 136.0], [35.1, 136.7], [34.2, 136.6], [34.3, 136.0]
+                ]
+            },
+            {
+                id: "kyoto_osaka_tenryo",
+                name: "京都所司代・大坂城代（上方天領）",
+                category: "天領（幕府直轄）",
+                kokudaka: "幕府直轄（皇室御料含む）",
+                lord: "江戸幕府（京都・大坂町奉行）",
+                center: [34.69, 135.5],
+                feature: "朝廷のある京都と、「天下の台所」として全国の年貢米や特産物が集まる商業都市・大坂を中心とする幕府直轄エリアです。",
+                coords: [
+                    [35.2, 135.2], [35.2, 135.8], [34.3, 135.8], [34.4, 135.1]
+                ]
+            },
+            {
+                id: "kishu",
+                name: "紀州藩（和歌山藩）",
+                category: "御三家・親藩",
+                kokudaka: "55万5千石",
+                lord: "紀州徳川家",
+                center: [34.23, 135.17],
+                feature: "徳川御三家の一つ。和歌山城を拠点に紀伊半島一帯を治め、8代将軍・徳川吉宗や14代・家茂を輩出しました。",
+                coords: [
+                    [34.4, 135.0], [34.4, 136.2], [33.4, 135.8], [33.8, 135.0]
+                ]
+            },
+            {
+                id: "miyazu_tamba",
+                name: "宮津藩・篠山藩（丹後・丹波）",
+                category: "譜代大名",
+                kokudaka: "7万石・6万石",
+                lord: "本庄松平氏・青山氏",
+                center: [35.3, 135.15],
+                feature: "京都の北西の守りを固める山陰道の要衝。丹後ちりめんなどの織物業や日本海側の海運で栄えました。",
+                coords: [
+                    [35.7, 134.8], [35.7, 135.5], [35.0, 135.4], [35.0, 134.8]
+                ]
+            },
+            {
+                id: "himeji",
+                name: "姫路藩",
+                category: "譜代大名",
+                kokudaka: "15万石",
+                lord: "酒井氏（池田氏・本多氏ほか）",
+                center: [34.83, 134.69],
+                feature: "世界遺産・姫路城を居城とし、西国大名を監視する山陽道の要衝。木綿（姫路木綿）や塩の専売制で豊かな財政を築きました。",
+                coords: [
+                    [35.2, 134.3], [35.1, 135.1], [34.6, 135.0], [34.6, 134.3]
+                ]
+            },
+            {
+                id: "tottori",
+                name: "鳥取藩",
+                category: "外様大名",
+                kokudaka: "32万5千石",
+                lord: "池田氏",
+                center: [35.5, 134.23],
+                feature: "因幡・伯耆の2国を治めた大藩。砂丘地帯の開発や製鉄（たたら製鉄）、因州和紙などの産業を育成しました。",
+                coords: [
+                    [35.6, 133.2], [35.6, 134.5], [35.1, 134.4], [35.1, 133.2]
+                ]
+            },
+            {
+                id: "matsue",
+                name: "松江藩",
+                category: "御三家・親藩",
+                kokudaka: "18万6千石",
+                lord: "雲州松平家",
+                center: [35.47, 133.05],
+                feature: "山陰唯一の親藩として西国を監視。7代藩主・松平治郷（不昧公）は茶の湯や和菓子文化を奨励し、現在も松江の伝統として残っています。",
+                coords: [
+                    [35.6, 132.4], [35.6, 133.2], [35.0, 133.2], [35.0, 132.4]
+                ]
+            },
+            {
+                id: "tsuwano_hamada",
+                name: "津和野藩・浜田藩（石見国）",
+                category: "外様大名",
+                kokudaka: "4万3千石・6万1千石",
+                lord: "亀井氏・松平氏",
+                center: [34.67, 131.77],
+                feature: "山陰の西端に位置し、石見銀山（幕府天領）に隣接。津和野藩は教育水準が高く、森鷗外や西周ら多くの文化人を輩出しました。",
+                coords: [
+                    [35.0, 131.6], [35.0, 132.5], [34.4, 132.3], [34.4, 131.6]
+                ]
+            },
+            {
+                id: "okayama",
+                name: "岡山藩",
+                category: "外様大名",
+                kokudaka: "31万5千石",
+                lord: "池田氏",
+                center: [34.66, 133.93],
+                feature: "名君・池田光政と家臣・熊沢蕃山による治水事業や大規模な干拓新田開発、庶民のための学校「閑谷学校」の設立で知られます。",
+                coords: [
+                    [35.1, 133.4], [35.1, 134.3], [34.4, 134.2], [34.4, 133.4]
+                ]
+            },
+            {
+                id: "hiroshima",
+                name: "広島藩",
+                category: "外様大名",
+                kokudaka: "42万6千石",
+                lord: "浅野氏",
+                center: [34.39, 132.45],
+                feature: "安芸国と備後国の一部を領有した中国地方最大の雄藩。瀬戸内海運の拠点として栄え、牡蠣の養殖や製塩業が発達しました。",
+                coords: [
+                    [34.9, 132.1], [35.0, 133.4], [34.2, 133.3], [34.2, 132.2]
+                ]
+            },
+            {
+                id: "choshu",
+                name: "長州藩（萩藩）",
+                category: "外様大名",
+                kokudaka: "36万9千石",
+                lord: "毛利氏",
+                center: [34.41, 131.39],
+                feature: "関ヶ原の敗戦により周防・長門の2国へ減封されましたが、「四白政策（米・塩・紙・蝋）」で実力を蓄え、明治維新の原動力となりました。",
+                coords: [
+                    [34.5, 130.8], [34.5, 132.2], [33.9, 132.1], [33.9, 130.9]
+                ]
+            },
+            {
+                id: "tokushima",
+                name: "徳島藩",
+                category: "外様大名",
+                kokudaka: "25万7千石",
+                lord: "蜂須賀氏",
+                center: [34.07, 134.55],
+                feature: "阿波・淡路の2国を治めた四国最大の雄藩。吉野川流域で栽培される「阿波藍（藍玉）」の全国専売で莫大な富を築きました。",
+                coords: [
+                    [34.6, 134.6], [34.2, 134.9], [33.5, 134.4], [33.8, 133.7], [34.2, 134.3]
+                ]
+            },
+            {
+                id: "takamatsu",
+                name: "高松藩",
+                category: "御三家・親藩",
+                kokudaka: "12万石",
+                lord: "高松松平家",
+                center: [34.34, 134.04],
+                feature: "水戸徳川家から分かれた親藩で四国諸藩の監視役。讃岐三白（砂糖・塩・綿）の奨励で藩財政を潤し、特別名勝・栗林公園を整備しました。",
+                coords: [
+                    [34.4, 133.6], [34.4, 134.4], [34.1, 134.3], [34.1, 133.6]
+                ]
+            },
+            {
+                id: "matsuyama",
+                name: "伊予松山藩",
+                category: "御三家・親藩",
+                kokudaka: "15万石",
+                lord: "久松松平家",
+                center: [33.84, 132.76],
+                feature: "現存12天守の一つ・松山城を居城とする親藩。俳諧文化が盛んで、正岡子規ら近代文学者を育む土壌となりました。",
+                coords: [
+                    [34.1, 132.5], [34.1, 133.6], [33.5, 133.2], [33.5, 132.4]
+                ]
+            },
+            {
+                id: "uwajima",
+                name: "宇和島藩",
+                category: "外様大名",
+                kokudaka: "10万石",
+                lord: "伊達氏",
+                center: [33.22, 132.56],
+                feature: "伊達政宗の長男・秀宗を祖とする伊予宇和島伊達家が統治。幕末には「四賢侯」の一人・伊達宗城が蘭学や軍制改革を推進しました。",
+                coords: [
+                    [33.5, 132.1], [33.5, 132.8], [32.9, 132.7], [32.9, 132.2]
+                ]
+            },
+            {
+                id: "tosa",
+                name: "土佐藩",
+                category: "外様大名",
+                kokudaka: "24万2千石",
+                lord: "山内氏",
+                center: [33.56, 133.53],
+                feature: "土佐一国（高知県）を領有。執政・野中兼山による新田開発や林業・鰹節産業の振興で栄え、坂本龍馬や板垣退助ら維新の志士を生みました。",
+                coords: [
+                    [33.8, 132.7], [33.8, 134.2], [32.7, 133.0], [33.3, 132.6]
+                ]
+            },
+            {
+                id: "fukuoka",
+                name: "福岡藩",
+                category: "外様大名",
+                kokudaka: "52万石",
+                lord: "黒田氏",
+                center: [33.59, 130.4],
+                feature: "黒田官兵衛・長政父子が築いた筑前の大藩。佐賀藩と1年交代で長崎の警備（長崎警衛）という重要な任務を担いました。",
+                coords: [
+                    [33.9, 130.1], [33.9, 131.0], [33.4, 130.9], [33.4, 130.1]
+                ]
+            },
+            {
+                id: "saga",
+                name: "佐賀藩（肥前藩）",
+                category: "外様大名",
+                kokudaka: "35万7千石",
+                lord: "鍋島氏",
+                center: [33.26, 130.3],
+                feature: "長崎警備を通じて西洋の最新技術を導入。幕末には名君・鍋島直正のもと日本初の反射炉を築き、科学技術で日本をリードしました。",
+                coords: [
+                    [33.5, 129.6], [33.5, 130.5], [32.9, 130.4], [32.7, 129.7]
+                ]
+            },
+            {
+                id: "nagasaki_tenryo",
+                name: "長崎奉行所（長崎天領）",
+                category: "天領（幕府直轄）",
+                kokudaka: "幕府直轄",
+                lord: "江戸幕府（長崎奉行）",
+                center: [32.75, 129.87],
+                feature: "鎖国時代における唯一の海外貿易窓口（出島・唐人屋敷）。幕府直轄地として貿易管理と西洋医学・蘭学の受容拠点となりました。",
+                coords: [
+                    [32.9, 129.7], [32.9, 130.1], [32.6, 130.0], [32.6, 129.7]
+                ]
+            },
+            {
+                id: "kumamoto",
+                name: "熊本藩（肥後藩）",
+                category: "外様大名",
+                kokudaka: "54万石",
+                lord: "細川氏",
+                center: [32.8, 130.7],
+                feature: "加藤清正が築いた名城・熊本城を居城とし、のちに細川氏が統治。名君・細川重賢による「宝暦の改革」と藩校・時習館の設立で知られます。",
+                coords: [
+                    [33.1, 130.4], [33.1, 131.2], [32.1, 131.0], [32.2, 130.3]
+                ]
+            },
+            {
+                id: "funai_bungo",
+                name: "岡藩・臼杵藩・中津藩（豊後・豊前）",
+                category: "外様大名",
+                kokudaka: "7万石・5万石・10万石",
+                lord: "中川氏・稲葉氏・奥平氏",
+                center: [33.23, 131.6],
+                feature: "現在の九州・大分県域は小藩と天領（日田代官所）が分立する「小藩分立」の地でした。中津藩は福澤諭吉を輩出しています。",
+                coords: [
+                    [33.6, 131.0], [33.5, 131.9], [32.8, 131.9], [32.9, 131.1]
+                ]
+            },
+            {
+                id: "nobeoka_hyuga",
+                name: "延岡藩・飫肥藩（日向国）",
+                category: "譜代大名",
+                kokudaka: "7万石・5万1千石",
+                lord: "内藤氏・伊東氏",
+                center: [32.58, 131.67],
+                feature: "現在の宮崎県域を治めた諸藩。飫肥藩は「飫肥杉」の林業育成で成功し、明治の外交官・小村寿太郎を生みました。",
+                coords: [
+                    [32.8, 131.1], [32.8, 131.8], [31.5, 131.4], [31.8, 130.9]
+                ]
+            },
+            {
+                id: "satsuma",
+                name: "薩摩藩",
+                category: "外様大名",
+                kokudaka: "77万石",
+                lord: "島津氏",
+                center: [31.59, 130.55],
+                feature: "鎌倉時代から続く名門・島津氏が統治。琉球王国を支配下に置き、黒砂糖の専売や密貿易で富を築き、西郷隆盛や大久保利通らを輩出しました。",
+                coords: [
+                    [32.2, 130.1], [32.1, 131.0], [31.1, 130.9], [31.1, 130.1]
+                ]
+            },
+            {
+                id: "tsushima",
+                name: "対馬府中藩",
+                category: "外様大名",
+                kokudaka: "10万石格",
+                lord: "宗氏",
+                center: [34.4, 129.33],
+                feature: "朝鮮半島との国境に位置し、江戸時代を通じて朝鮮通信使の仲介や倭館での日朝貿易を独占的に担った外交の要衝です。",
+                coords: [
+                    [34.7, 129.1], [34.7, 129.5], [34.1, 129.5], [34.1, 129.1]
+                ]
+            },
+            {
+                id: "ryukyu",
+                name: "琉球王国（薩摩藩付庸）",
+                category: "外様大名",
+                kokudaka: "12万3千石（薩摩藩高内）",
+                lord: "尚氏（琉球国王）",
+                center: [26.21, 127.68],
+                feature: "薩摩藩の支配を受けつつも、中国（明・清）との冊封・朝貢関係と日本への江戸上りを両立させた独自の王国文化を誇りました。",
+                coords: [
+                    [26.9, 127.5], [26.9, 128.4], [26.0, 128.0], [26.0, 127.5]
+                ]
+            }
+        ];
+
+        // 支配区分に応じたカラーマッピング
+        const CATEGORY_COLORS = {
+            "御三家・親藩": "#7c3aed", // 紫
+            "譜代大名": "#2563eb",     // 青
+            "外様大名": "#059669",     // 緑
+            "天領（幕府直轄）": "#d97706" // 琥珀（ゴールド）
+        };
+
+        // ============================================================================
+        // 2. 47都道府県データ（外部GeoJSON読み込み + フォールバック用代表座標・領域）
+        // ============================================================================
+        // 外部の信頼できる都道府県GeoJSON URL
+        const PREF_GEOJSON_URL = "https://raw.githubusercontent.com/dataofjapan/land/master/japan.geojson";
+
+        // 外部GeoJSONがネットワーク環境等で取得できない場合のフォールバック用47都道府県ポリゴン（簡易矩形・中心点）
+        const FALLBACK_PREFS = [
+            { name: "北海道", center: [43.06, 141.35], bounds: [[41.3, 139.3], [45.6, 145.8]] },
+            { name: "青森県", center: [40.82, 140.74], bounds: [[40.2, 139.8], [41.6, 141.7]] },
+            { name: "岩手県", center: [39.70, 141.15], bounds: [[38.7, 140.6], [40.5, 142.1]] },
+            { name: "宮城県", center: [38.27, 140.87], bounds: [[37.7, 140.2], [39.0, 141.7]] },
+            { name: "秋田県", center: [39.72, 140.10], bounds: [[38.8, 139.6], [40.5, 141.0]] },
+            { name: "山形県", center: [38.24, 140.36], bounds: [[37.7, 139.5], [39.2, 140.6]] },
+            { name: "福島県", center: [37.75, 140.47], bounds: [[36.8, 139.1], [38.0, 141.1]] },
+            { name: "茨城県", center: [36.34, 140.45], bounds: [[35.7, 139.6], [36.9, 140.9]] },
+            { name: "栃木県", center: [36.57, 139.88], bounds: [[36.1, 139.3], [37.2, 140.3]] },
+            { name: "群馬県", center: [36.39, 139.06], bounds: [[36.0, 138.3], [37.1, 139.7]] },
+            { name: "埼玉県", center: [35.86, 139.65], bounds: [[35.7, 138.7], [36.3, 139.9]] },
+            { name: "千葉県", center: [35.61, 140.12], bounds: [[34.8, 139.7], [36.1, 140.9]] },
+            { name: "東京都", center: [35.69, 139.69], bounds: [[35.5, 138.9], [35.9, 139.9]] },
+            { name: "神奈川県", center: [35.45, 139.64], bounds: [[35.1, 138.9], [35.7, 139.8]] },
+            { name: "新潟県", center: [37.90, 139.02], bounds: [[36.7, 137.6], [38.6, 139.9]] },
+            { name: "富山県", center: [36.70, 137.21], bounds: [[36.2, 136.7], [37.0, 137.8]] },
+            { name: "石川県", center: [36.59, 136.63], bounds: [[36.0, 136.2], [37.6, 137.4]] },
+            { name: "福井県", center: [36.07, 136.22], bounds: [[35.3, 135.4], [36.3, 136.8]] },
+            { name: "山梨県", center: [35.66, 138.57], bounds: [[35.1, 138.1], [36.0, 139.1]] },
+            { name: "長野県", center: [36.65, 138.18], bounds: [[35.1, 137.3], [37.0, 138.7]] },
+            { name: "岐阜県", center: [35.39, 136.72], bounds: [[35.1, 136.2], [36.5, 137.7]] },
+            { name: "静岡県", center: [34.98, 138.38], bounds: [[34.5, 137.4], [35.7, 139.2]] },
+            { name: "愛知県", center: [35.18, 136.91], bounds: [[34.5, 136.6], [35.4, 137.8]] },
+            { name: "三重県", center: [34.73, 136.51], bounds: [[33.7, 135.8], [35.3, 136.9]] },
+            { name: "滋賀県", center: [35.00, 135.87], bounds: [[34.7, 135.7], [35.7, 136.5]] },
+            { name: "京都府", center: [35.02, 135.76], bounds: [[34.7, 134.8], [35.8, 136.1]] },
+            { name: "大阪府", center: [34.69, 135.52], bounds: [[34.2, 135.0], [35.0, 135.7]] },
+            { name: "兵庫県", center: [34.69, 135.18], bounds: [[34.1, 134.2], [35.7, 135.5]] },
+            { name: "奈良県", center: [34.69, 135.83], bounds: [[33.8, 135.5], [34.8, 136.2]] },
+            { name: "和歌山県", center: [34.23, 135.17], bounds: [[33.4, 135.0], [34.4, 136.0]] },
+            { name: "鳥取県", center: [35.50, 134.24], bounds: [[35.0, 133.1], [35.6, 134.5]] },
+            { name: "島根県", center: [35.47, 133.05], bounds: [[34.3, 131.6], [35.6, 133.4]] },
+            { name: "岡山県", center: [34.66, 133.93], bounds: [[34.3, 133.2], [35.4, 134.4]] },
+            { name: "広島県", center: [34.40, 132.46], bounds: [[34.0, 132.0], [35.1, 133.5]] },
+            { name: "山口県", center: [34.19, 131.47], bounds: [[33.7, 130.7], [34.8, 132.4]] },
+            { name: "徳島県", center: [34.07, 134.56], bounds: [[33.5, 133.6], [34.3, 134.8]] },
+            { name: "香川県", center: [34.34, 134.04], bounds: [[34.0, 133.4], [34.6, 134.5]] },
+            { name: "愛媛県", center: [33.84, 132.77], bounds: [[32.8, 132.0], [34.3, 133.7]] },
+            { name: "高知県", center: [33.56, 133.53], bounds: [[32.7, 132.4], [33.9, 134.3]] },
+            { name: "福岡県", center: [33.61, 130.42], bounds: [[33.0, 130.0], [34.0, 131.2]] },
+            { name: "佐賀県", center: [33.25, 130.30], bounds: [[32.9, 129.7], [33.6, 130.5]] },
+            { name: "長崎県", center: [32.74, 129.87], bounds: [[32.5, 128.6], [34.7, 130.4]] },
+            { name: "熊本県", center: [32.79, 130.74], bounds: [[32.0, 129.9], [33.2, 131.3]] },
+            { name: "大分県", center: [33.24, 131.61], bounds: [[32.7, 130.8], [33.8, 132.1]] },
+            { name: "宮崎県", center: [31.91, 131.42], bounds: [[31.3, 130.7], [32.9, 131.9]] },
+            { name: "鹿児島県", center: [31.56, 130.56], bounds: [[27.0, 128.4], [32.3, 131.2]] },
+            { name: "沖縄県", center: [26.21, 127.68], bounds: [[24.0, 122.9], [27.9, 131.4]] }
+        ];
+
+        // ============================================================================
+        // 3. マップ初期化と3つのレイヤー構築
+        // ============================================================================
+        let map;
+        let osmLayer;
+        let hanLayerGroup;
+        let prefLayerGroup;
+        let prefGeoJsonData = null; // 外部GeoJSONデータ保持用
+        let hanPolygons = [];       // 透明度一括更新用
+
+        // 日本語の都道府県名マッピング（英語GeoJSONプロパティ対策）
+        const PREF_EN_TO_JA = {
+            "Hokkaido": "北海道", "Aomori": "青森県", "Iwate": "岩手県", "Miyagi": "宮城県", "Akita": "秋田県",
+            "Yamagata": "山形県", "Fukushima": "福島県", "Ibaraki": "茨城県", "Tochigi": "栃木県", "Gunma": "群馬県",
+            "Saitama": "埼玉県", "Chiba": "千葉県", "Tokyo": "東京都", "Kanagawa": "神奈川県", "Niigata": "新潟県",
+            "Toyama": "富山県", "Ishikawa": "石川県", "Fukui": "福井県", "Yamanashi": "山梨県", "Nagano": "長野県",
+            "Gifu": "岐阜県", "Shizuoka": "静岡県", "Aichi": "愛知県", "Mie": "三重県", "Shiga": "滋賀県",
+            "Kyoto": "京都府", "Osaka": "大阪府", "Hyogo": "兵庫県", "Nara": "奈良県", "Wakayama": "和歌山県",
+            "Tottori": "鳥取県", "Shimane": "島根県", "Okayama": "岡山県", "Hiroshima": "広島県", "Yamaguchi": "山口県",
+            "Tokushima": "徳島県", "Kagawa": "香川県", "Ehime": "愛媛県", "Kochi": "高知県", "Fukuoka": "福岡県",
+            "Saga": "佐賀県", "Nagasaki": "長崎県", "Kumamoto": "熊本県", "Oita": "大分県", "Miyazaki": "宮崎県",
+            "Kagoshima": "鹿児島県", "Okinawa": "沖縄県"
+        };
+
+        window.onload = function() {
+            initMap();
+        };
+
+        async function initMap() {
+            // 1. Leafletマップの初期化（日本列島全体が見渡せる位置）
+            map = L.map('map', {
+                center: [36.2, 137.8],
+                zoom: 6,
+                zoomControl: false
+            });
+
+            // ズームコントロールを右下に配置
+            L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+            // 2. レイヤー1：OpenStreetMap ベース地図
+            osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 18,
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+
+            // 3. レイヤー2：江戸時代の藩レイヤーグループ
+            hanLayerGroup = L.layerGroup().addTo(map);
+            renderEdoHanLayer();
+
+            // 4. レイヤー3：現在の都道府県レイヤーグループ
+            prefLayerGroup = L.layerGroup().addTo(map);
+            await loadPrefectureLayer();
+
+            // 5. UIイベントと地図クリックイベントの登録
+            setupUIControls();
+            setupMapClickEvent();
+        }
+
+        // 江戸時代の藩ポリゴン＆ラベル描画
+        function renderEdoHanLayer() {
+            const jumpSelect = document.getElementById('han-jump-select');
+
+            EDO_HAN_DATA.forEach(han => {
+                const color = CATEGORY_COLORS[han.category] || "#059669";
+
+                // 藩領域ポリゴン
+                const polygon = L.polygon(han.coords, {
+                    color: color,
+                    weight: 2,
+                    opacity: 0.85,
+                    fillColor: color,
+                    fillOpacity: 0.5,
+                    interactive: false // クリック判定はマップ全体で統一して行うためfalse
+                });
+
+                polygon.addTo(hanLayerGroup);
+                hanPolygons.push(polygon);
+
+                // 藩名の常時ラベル（ズームレベルに応じて見やすく）
+                const labelMarker = L.marker(han.center, {
+                    icon: L.divIcon({
+                        className: 'han-label-wrapper',
+                        html: `<div class="han-label" style="border-left: 3px solid ${color};">${han.name.split('（')[0]}</div>`,
+                        iconSize: null
+                    }),
+                    interactive: false
+                });
+                labelMarker.addTo(hanLayerGroup);
+
+                // クイックジャンプ用セレクトボックスへ追加
+                const option = document.createElement('option');
+                option.value = han.id;
+                option.textContent = `${han.name}（${han.lord}）`;
+                jumpSelect.appendChild(option);
+            });
+        }
+
+        // 現在の都道府県境界データの取得と描画
+        async function loadPrefectureLayer() {
+            const statusBadge = document.getElementById('data-status-badge');
+            try {
+                const response = await fetch(PREF_GEOJSON_URL);
+                if (!response.ok) throw new Error("Network response was not ok");
+                const geojson = await response.json();
+                
+                // プロパティ名を日本語に正規化
+                geojson.features.forEach(feature => {
+                    const props = feature.properties || {};
+                    let nameJa = props.nam_ja || props.name_ja || "";
+                    if (!nameJa && props.nam) {
+                        const cleanName = props.nam.replace(/\s*(Prefecture|Ken|Fu|To)$/i, "").trim();
+                        nameJa = PREF_EN_TO_JA[cleanName] || props.nam;
+                    }
+                    feature.properties.normalizedName = nameJa;
+                });
+
+                prefGeoJsonData = geojson;
+
+                // GeoJSONレイヤーを都道府県グループに追加（赤色の破線＋実線で視認性向上）
+                L.geoJSON(geojson, {
+                    style: {
+                        color: '#e11d48',      // 鮮やかなローズレッド
+                        weight: 2.2,
+                        opacity: 0.9,
+                        dashArray: '6, 4',     // 藩の境界（実線）と区別しやすい破線
+                        fillColor: '#ffffff',
+                        fillOpacity: 0.02
+                    },
+                    interactive: false
+                }).addTo(prefLayerGroup);
+
+                // 都道府県名のラベルも代表点に配置
+                FALLBACK_PREFS.forEach(pref => {
+                    L.marker(pref.center, {
+                        icon: L.divIcon({
+                            className: 'pref-label-wrapper',
+                            html: `<div class="pref-label">${pref.name}</div>`,
+                            iconSize: null
+                        }),
+                        interactive: false
+                    }).addTo(prefLayerGroup);
+                });
+
+                statusBadge.textContent = "準備完了";
+                statusBadge.className = "text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium";
+            } catch (error) {
+                console.warn("外部都道府県GeoJSONの取得に失敗したため、内蔵フォールバックデータを使用します:", error);
+                // フォールバック描画（47都道府県の概略境界とラベル）
+                FALLBACK_PREFS.forEach(pref => {
+                    const rectCoords = [
+                        [pref.bounds[0][0], pref.bounds[0][1]],
+                        [pref.bounds[1][0], pref.bounds[0][1]],
+                        [pref.bounds[1][0], pref.bounds[1][1]],
+                        [pref.bounds[0][0], pref.bounds[1][1]]
+                    ];
+                    L.polygon(rectCoords, {
+                        color: '#e11d48',
+                        weight: 1.5,
+                        dashArray: '5, 5',
+                        fillOpacity: 0.01,
+                        interactive: false
+                    }).addTo(prefLayerGroup);
+
+                    L.marker(pref.center, {
+                        icon: L.divIcon({
+                            className: 'pref-label-wrapper',
+                            html: `<div class="pref-label">${pref.name}</div>`,
+                            iconSize: null
+                        }),
+                        interactive: false
+                    }).addTo(prefLayerGroup);
+                });
+
+                statusBadge.textContent = "内蔵データ稼働中";
+                statusBadge.className = "text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium";
+            }
+        }
+
+        // ============================================================================
+        // 4. Point-in-Polygon（レイキャスティング法）による領域判定ロジック
+        // ============================================================================
+        
+        /**
+         * 点 [lat, lng] がポリゴンリング [[lat, lng], ...] の内部にあるか判定
+         */
+        function isPointInRing(point, ring) {
+            const x = point[1], y = point[0]; // lng, lat
+            let inside = false;
+            for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+                const xi = ring[i][1], yi = ring[i][0];
+                const xj = ring[j][1], yj = ring[j][0];
+
+                const intersect = ((yi > y) !== (yj > y)) &&
+                    (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-12) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        /**
+         * GeoJSONのPolygon / MultiPolygonに対する包含判定（GeoJSONは [lng, lat] 順である点に注意）
+         */
+        function isPointInGeoJsonFeature(lat, lng, feature) {
+            const geom = feature.geometry;
+            if (!geom) return false;
+
+            const checkGeoJsonRing = (ring) => {
+                // GeoJSONの [lng, lat] を [lat, lng] に変換して判定
+                const converted = ring.map(coord => [coord[1], coord[0]]);
+                return isPointInRing([lat, lng], converted);
+            };
+
+            if (geom.type === 'Polygon') {
+                // 外周リングに含まれ、かつ穴（内周リング）に含まれない場合
+                if (!checkGeoJsonRing(geom.coordinates[0])) return false;
+                for (let i = 1; i < geom.coordinates.length; i++) {
+                    if (checkGeoJsonRing(geom.coordinates[i])) return false;
+                }
+                return true;
+            } else if (geom.type === 'MultiPolygon') {
+                for (let p = 0; p < geom.coordinates.length; p++) {
+                    const poly = geom.coordinates[p];
+                    if (checkGeoJsonRing(poly[0])) {
+                        let inHole = false;
+                        for (let i = 1; i < poly.length; i++) {
+                            if (checkGeoJsonRing(poly[i])) {
+                                inHole = true;
+                                break;
+                            }
+                        }
+                        if (!inHole) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /**
+         * 指定された緯度・経度から該当する「江戸時代の藩」を検索
+         */
+        function findHanAtLocation(lat, lng) {
+            for (const han of EDO_HAN_DATA) {
+                if (isPointInRing([lat, lng], han.coords)) {
+                    return han;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * 指定された緯度・経度から該当する「現在の都道府県」を検索
+         */
+        function findPrefectureAtLocation(lat, lng) {
+            if (prefGeoJsonData && prefGeoJsonData.features) {
+                for (const feature of prefGeoJsonData.features) {
+                    if (isPointInGeoJsonFeature(lat, lng, feature)) {
+                        return feature.properties.normalizedName || "不明な都道府県";
+                    }
+                }
+            } else {
+                // フォールバック検索
+                for (const pref of FALLBACK_PREFS) {
+                    if (lat >= pref.bounds[0][0] && lat <= pref.bounds[1][0] &&
+                        lng >= pref.bounds[0][1] && lng <= pref.bounds[1][1]) {
+                        return pref.name;
+                    }
+                }
+            }
+            return null;
+        }
+
+        // ============================================================================
+        // 5. 地図クリック時のポップアップ表示
+        // ============================================================================
+        function setupMapClickEvent() {
+            map.on('click', function(e) {
+                const { lat, lng } = e.latlng;
+                const matchedHan = findHanAtLocation(lat, lng);
+                const matchedPref = findPrefectureAtLocation(lat, lng);
+
+                const popupHtml = buildPopupContent(lat, lng, matchedHan, matchedPref);
+
+                L.popup({
+                    maxWidth: 320,
+                    className: 'edo-modern-popup'
+                })
+                .setLatLng(e.latlng)
+                .setContent(popupHtml)
+                .openOn(map);
+            });
+        }
+
+        function buildPopupContent(lat, lng, han, prefName) {
+            const coordStr = `北緯 ${lat.toFixed(3)}° / 東経 ${lng.toFixed(3)}°`;
+
+            // 現在の都道府県セクション
+            const prefHtml = prefName
+                ? `<span class="inline-flex items-center gap-1 font-bold text-rose-700 text-sm">
+                     <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"></path></svg>
+                     ${prefName}
+                   </span>`
+                : `<span class="text-slate-400 text-xs italic">海域・都道府県境界外</span>`;
+
+            // 江戸時代の藩セクション
+            let hanHtml = '';
+            if (han) {
+                const badgeColor = CATEGORY_COLORS[han.category] || "#059669";
+                hanHtml = `
+                    <div class="p-3.5 bg-amber-50/60 border-b border-slate-200">
+                        <div class="flex items-center justify-between gap-1 mb-1">
+                            <span class="text-[10px] font-bold tracking-wider uppercase text-amber-800">江戸時代の領域</span>
+                            <span class="text-[10px] text-white px-2 py-0.5 rounded-full font-medium" style="background-color: ${badgeColor};">
+                                ${han.category}
+                            </span>
+                        </div>
+                        <h3 class="font-serif-jp text-lg font-bold text-slate-900 leading-snug">${han.name}</h3>
+                        <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-600 mt-1 font-medium">
+                            <span>🏯 藩主: <strong class="text-slate-800">${han.lord}</strong></span>
+                            <span>🌾 石高: <strong class="text-slate-800">${han.kokudaka}</strong></span>
+                        </div>
+                        <p class="mt-2 text-xs text-slate-700 bg-white/90 p-2.5 rounded-lg border border-amber-200/80 leading-relaxed shadow-sm">
+                            ${han.feature}
+                        </p>
+                    </div>
+                `;
+            } else {
+                hanHtml = `
+                    <div class="p-3.5 bg-slate-50 border-b border-slate-200">
+                        <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400 block mb-0.5">江戸時代の領域</span>
+                        <h3 class="font-serif-jp text-base font-bold text-slate-600">
+                            ${prefName ? '中小藩・旗本領・幕府天領エリア' : '海域（藩エリア外）'}
+                        </h3>
+                        <p class="mt-1.5 text-xs text-slate-500 leading-relaxed">
+                            ${prefName
+                                ? 'この地点は主要大藩の領域ポリゴン外です（江戸時代は小規模な譜代藩・旗本知行地・幕府直轄地などが細かく入り組んでいた地域です）。'
+                                : '海上の地点がクリックされました。陸地をクリックすると藩名と都道府県名が表示されます。'}
+                        </p>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="font-sans text-slate-800">
+                    ${hanHtml}
+                    <div class="px-3.5 py-2.5 bg-white flex items-center justify-between">
+                        <div>
+                            <span class="text-[10px] text-slate-400 block">現在の行政区分</span>
+                            ${prefHtml}
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[9px] text-slate-400 font-mono block">${coordStr}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ============================================================================
+        // 6. UIコントロール（レイヤーON/OFF、不透明度スライダー、ジャンプ機能）
+        // ============================================================================
+        function setupUIControls() {
+            // 1. OpenStreetMap 表示ON/OFF
+            const osmCheckbox = document.getElementById('layer-osm');
+            osmCheckbox.addEventListener('change', (e) => {
+                if (e.target.checked) {
+                    map.addLayer(osmLayer);
+                    showToast("ベース地図 (OpenStreetMap) を表示しました");
+                } else {
+                    map.removeLayer(osmLayer);
+                    showToast("ベース地図を非表示にしました");
+                }
+            });
+
+            // 2. 江戸時代の藩 表示ON/OFF
+            const hanCheckbox = document.getElementById('layer-han');
+            hanCheckbox.addEventListener('change', (e) => {
+                if (e.target.checked) {
+                    map.addLayer(hanLayerGroup);
+                    showToast("江戸時代の藩レイヤーを表示しました");
+                } else {
+                    map.removeLayer(hanLayerGroup);
+                    showToast("江戸時代の藩レイヤーを非表示にしました");
+                }
+            });
+
+            // 3. 現在の都道府県 表示ON/OFF
+            const prefCheckbox = document.getElementById('layer-pref');
+            prefCheckbox.addEventListener('change', (e) => {
+                if (e.target.checked) {
+                    map.addLayer(prefLayerGroup);
+                    showToast("現在の都道府県境界を表示しました");
+                } else {
+                    map.removeLayer(prefLayerGroup);
+                    showToast("現在の都道府県境界を非表示にしました");
+                }
+            });
+
+            // 藩レイヤーの透明度スライダー
+            const opacitySlider = document.getElementById('han-opacity');
+            const opacityValLabel = document.getElementById('han-opacity-val');
+            opacitySlider.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                opacityValLabel.textContent = `${Math.round(val * 100)}%`;
+                hanPolygons.forEach(poly => {
+                    poly.setStyle({ fillOpacity: val });
+                });
+            });
+
+            // クイックジャンプ機能
+            const jumpSelect = document.getElementById('han-jump-select');
+            jumpSelect.addEventListener('change', (e) => {
+                const hanId = e.target.value;
+                if (!hanId) return;
+                const targetHan = EDO_HAN_DATA.find(h => h.id === hanId);
+                if (targetHan) {
+                    map.flyTo(targetHan.center, 8, { duration: 1.2 });
+                    const prefName = findPrefectureAtLocation(targetHan.center[0], targetHan.center[1]);
+                    setTimeout(() => {
+                        L.popup({ maxWidth: 320 })
+                            .setLatLng(targetHan.center)
+                            .setContent(buildPopupContent(targetHan.center[0], targetHan.center[1], targetHan, prefName))
+                            .openOn(map);
+                    }, 1250);
+                }
+            });
+
+            // モバイル用パネル開閉ボタン
+            const toggleBtn = document.getElementById('toggle-panel-btn');
+            const controlPanel = document.getElementById('control-panel');
+            toggleBtn.addEventListener('click', () => {
+                controlPanel.classList.toggle('hidden');
+                controlPanel.classList.toggle('flex');
+                // モバイル表示時は左上のヘッダー下に配置
+                controlPanel.classList.toggle('top-36');
+                controlPanel.classList.toggle('top-3');
+            });
+        }
+
+        // トーストメッセージ表示ヘルパー
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast-msg');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
