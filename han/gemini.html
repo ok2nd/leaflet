@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>江戸時代の藩 × 現代都道府県 オーバーラップ地図（全163藩独立版）</title>
+    <title>江戸時代の藩 × 令制国（旧国名） × 現代都道府県 オーバーラップ地図</title>
     
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -47,13 +47,13 @@
         }
         .leaflet-popup-content {
             margin: 0;
-            width: 310px !important;
+            width: 330px !important;
             line-height: 1.5;
         }
         .leaflet-popup-tip {
             background: #ffffff;
         }
-        /* ツールチップ（藩名・都道府県名ラベル） */
+        /* ツールチップ（藩名・旧国名・都道府県名ラベル） */
         .han-label {
             background: rgba(255, 255, 255, 0.92);
             border: 1px solid #64748b;
@@ -66,6 +66,19 @@
             white-space: nowrap;
             pointer-events: none;
             transition: transform 0.15s ease;
+        }
+        .kuni-label {
+            background: rgba(245, 243, 255, 0.92);
+            border: 1.5px solid #6d28d9;
+            border-radius: 9999px;
+            padding: 1px 7px;
+            font-family: 'Noto Serif JP', serif;
+            font-size: 11px;
+            font-weight: 700;
+            color: #4c1d95;
+            box-shadow: 0 1px 4px rgba(76, 29, 149, 0.25);
+            white-space: nowrap;
+            pointer-events: none;
         }
         .pref-label {
             background: transparent;
@@ -110,7 +123,7 @@
         <div class="bg-slate-800 border border-slate-700 text-white px-6 py-5 rounded-2xl shadow-2xl max-w-sm w-[90%] flex flex-col items-center text-center gap-3">
             <div class="loader-ring"></div>
             <div>
-                <h2 class="font-serif-jp text-base font-bold text-amber-300">全国160以上の個別藩データを構築中...</h2>
+                <h2 class="font-serif-jp text-base font-bold text-amber-300">藩・令制国（旧国名）データを構築中...</h2>
                 <p id="loading-status-text" class="text-xs text-slate-300 mt-1">全国の市区町村・海岸線ポリゴンを取得しています</p>
             </div>
             <div class="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden mt-1">
@@ -122,24 +135,34 @@
     <!-- マップ本体 -->
     <div id="map"></div>
 
-    <!-- 左上：タイトル＆全国個別藩検索・地方フィルターパネル -->
+    <!-- 左上：タイトル＆全国個別藩・令制国検索・フィルターパネル -->
     <div class="absolute top-3 left-3 z-[1000] flex flex-col gap-2 max-w-[calc(100vw-24px)] sm:w-80 pointer-events-none">
         <div class="bg-slate-900/92 backdrop-blur-md text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700/80 pointer-events-auto">
             <div class="flex items-center justify-between gap-2">
                 <div>
-                    <span class="text-[10px] tracking-widest uppercase text-amber-400 font-bold block">Independent Domains GIS</span>
-                    <h1 class="font-serif-jp text-base sm:text-lg font-bold tracking-wide text-slate-50">江戸の個別藩 × 現代都道府県</h1>
+                    <span class="text-[10px] tracking-widest uppercase text-amber-400 font-bold block">Historical Layers GIS</span>
+                    <h1 class="font-serif-jp text-sm sm:text-base font-bold tracking-wide text-slate-50">江戸の藩 × 令制国 × 現代都道府県</h1>
                 </div>
                 <button id="toggle-panel-btn" class="sm:hidden bg-slate-800 hover:bg-slate-700 text-xs px-2.5 py-1.5 rounded-lg border border-slate-600">
                     レイヤー
                 </button>
             </div>
-            <p class="text-[11px] text-slate-300 mt-1 leading-snug">全国163の個別藩を精密分離。ホバーで領域強調、クリックで藩の特徴と現代の自治体を表示します。</p>
+            <p class="text-[11px] text-slate-300 mt-1 leading-snug">藩・旧国名（五畿七道）・現代都道府県の3層を比較。クリックで3時代の対照を表示します。</p>
             
-            <!-- 地方フィルター＆テキスト検索 -->
-            <div class="mt-2.5 space-y-1.5">
+            <!-- 検索モード切替タブ（藩から探す / 旧国名から探す） -->
+            <div class="mt-2.5 grid grid-cols-2 gap-1 bg-slate-800/90 p-1 rounded-lg border border-slate-700">
+                <button id="mode-han-btn" class="text-[11px] font-bold py-1 rounded-md bg-amber-500 text-slate-950 shadow transition">
+                    🏯 藩から探す
+                </button>
+                <button id="mode-kuni-btn" class="text-[11px] font-bold py-1 rounded-md text-slate-300 hover:text-white transition">
+                    📜 旧国名から探す
+                </button>
+            </div>
+
+            <!-- 区分フィルター＆テキスト検索 -->
+            <div class="mt-2 space-y-1.5">
                 <div class="flex gap-1.5">
-                    <select id="region-filter-select" class="w-1/3 bg-slate-800 text-amber-300 font-bold text-[11px] rounded-lg px-2 py-1.5 border border-slate-600 focus:outline-none focus:border-amber-400 cursor-pointer">
+                    <select id="region-filter-select" class="w-5/12 bg-slate-800 text-amber-300 font-bold text-[11px] rounded-lg px-2 py-1.5 border border-slate-600 focus:outline-none focus:border-amber-400 cursor-pointer">
                         <option value="ALL">全地方</option>
                         <option value="北海道">北海道</option>
                         <option value="東北">東北</option>
@@ -150,31 +173,31 @@
                         <option value="四国">四国</option>
                         <option value="九州">九州・沖縄</option>
                     </select>
-                    <div class="relative w-2/3">
+                    <div class="relative w-7/12">
                         <input type="text" id="han-search-input" placeholder="藩名・大名・県名で検索..." class="w-full bg-slate-800 text-slate-100 text-[11px] rounded-lg pl-2.5 pr-6 py-1.5 border border-slate-600 focus:outline-none focus:border-amber-400 placeholder-slate-400">
                         <button id="han-search-clear" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1">×</button>
                     </div>
                 </div>
 
-                <!-- 絞り込まれた藩のセレクトボックス -->
+                <!-- 絞り込まれた藩または旧国名のセレクトボックス -->
                 <select id="han-jump-select" class="w-full bg-slate-800 text-slate-100 text-xs rounded-lg px-2.5 py-2 border border-slate-600 focus:outline-none focus:border-amber-400 cursor-pointer">
-                    <option value="">🏯 独立した個別藩へジャンプ（全163藩）...</option>
+                    <option value="">🏯 独立した個別藩へジャンプ...</option>
                 </select>
             </div>
         </div>
     </div>
 
-    <!-- 右上：レイヤーコントロール＆透明度調整パネル -->
-    <div id="control-panel" class="hidden sm:flex flex-col gap-2.5 absolute top-3 right-3 z-[1000] w-72 bg-white/95 backdrop-blur-md p-3.5 rounded-xl shadow-xl border border-slate-200 text-slate-800">
+    <!-- 右上：4層レイヤーコントロール＆透明度調整パネル -->
+    <div id="control-panel" class="hidden sm:flex flex-col gap-2 absolute top-3 right-3 z-[1000] w-76 max-w-[92vw] max-h-[calc(100vh-24px)] overflow-y-auto bg-white/95 backdrop-blur-md p-3.5 rounded-xl shadow-xl border border-slate-200 text-slate-800">
         <div class="flex items-center justify-between border-b border-slate-200 pb-2">
             <h2 class="font-bold text-sm flex items-center gap-1.5 text-slate-800">
                 <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path></svg>
-                地図レイヤー切替
+                地図レイヤー切替（4層）
             </h2>
             <span id="data-status-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium">構築中...</span>
         </div>
 
-        <!-- 3つのレイヤーON/OFFトグル -->
+        <!-- 4つのレイヤーON/OFFトグル -->
         <div class="space-y-2 text-xs">
             <!-- 1. OpenStreetMap -->
             <label class="flex items-center justify-between p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 cursor-pointer transition">
@@ -194,31 +217,56 @@
                     <div class="flex items-center gap-2">
                         <input type="checkbox" id="layer-han" checked class="w-4 h-4 text-amber-600 rounded focus:ring-amber-500 cursor-pointer">
                         <div>
-                            <span class="font-bold text-slate-800 block">2. 江戸時代の藩（163藩独立）</span>
+                            <span class="font-bold text-slate-800 block">2. 江戸時代の藩</span>
                             <span class="text-[10px] text-slate-600">個別藩ごとの精密境界ポリゴン</span>
                         </div>
                     </div>
                     <span class="w-3 h-3 rounded-sm bg-amber-500/60 border border-amber-700"></span>
                 </label>
                 <!-- 藩レイヤーの透明度スライダー -->
-                <div class="mt-2 pt-1.5 border-t border-amber-200/60 flex items-center gap-2">
+                <div class="mt-1.5 pt-1.5 border-t border-amber-200/60 flex items-center gap-2">
                     <span class="text-[10px] text-slate-600 whitespace-nowrap">不透明度:</span>
-                    <input type="range" id="han-opacity" min="0.1" max="0.9" step="0.05" value="0.55" class="w-full h-1.5 bg-amber-200 rounded-lg appearance-none cursor-pointer accent-amber-600">
-                    <span id="han-opacity-val" class="text-[10px] font-mono text-slate-700 w-7 text-right">55%</span>
+                    <input type="range" id="han-opacity" min="0.05" max="0.9" step="0.05" value="0.50" class="w-full h-1.5 bg-amber-200 rounded-lg appearance-none cursor-pointer accent-amber-600">
+                    <span id="han-opacity-val" class="text-[10px] font-mono text-slate-700 w-7 text-right">50%</span>
                 </div>
                 <!-- 藩名ラベル表示ON/OFF -->
-                <label class="mt-1.5 pt-1.5 border-t border-amber-200/60 flex items-center justify-between cursor-pointer">
-                    <span class="text-[10px] text-slate-700 font-medium">地図上の藩名ラベルを表示</span>
+                <label class="mt-1.5 pt-1 border-t border-amber-200/60 flex items-center justify-between cursor-pointer">
+                    <span class="text-[10px] text-slate-700 font-medium">地図上の「藩名ラベル」を表示</span>
                     <input type="checkbox" id="layer-han-labels" checked class="w-3.5 h-3.5 text-amber-600 rounded focus:ring-amber-500 cursor-pointer">
                 </label>
             </div>
 
-            <!-- 3. 現在の都道府県 -->
+            <!-- 3. 令制国（旧国名） -->
+            <div class="p-2 rounded-lg bg-violet-50/70 hover:bg-violet-50 border border-violet-200/90 transition">
+                <label class="flex items-center justify-between cursor-pointer">
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="layer-kuni" checked class="w-4 h-4 text-violet-600 rounded focus:ring-violet-500 cursor-pointer">
+                        <div>
+                            <span class="font-bold text-slate-800 block">3. 令制国（旧国名・五畿七道）</span>
+                            <span class="text-[10px] text-slate-600">全国68か国＋蝦夷・琉球（紫紺国境）</span>
+                        </div>
+                    </div>
+                    <span class="w-3.5 h-3.5 rounded-sm bg-violet-500/25 border-2 border-violet-700"></span>
+                </label>
+                <!-- 令制国レイヤーの透明度スライダー -->
+                <div class="mt-1.5 pt-1.5 border-t border-violet-200/60 flex items-center gap-2">
+                    <span class="text-[10px] text-slate-600 whitespace-nowrap">塗り濃度:</span>
+                    <input type="range" id="kuni-opacity" min="0.0" max="0.7" step="0.05" value="0.15" class="w-full h-1.5 bg-violet-200 rounded-lg appearance-none cursor-pointer accent-violet-600">
+                    <span id="kuni-opacity-val" class="text-[10px] font-mono text-slate-700 w-7 text-right">15%</span>
+                </div>
+                <!-- 旧国名ラベル表示ON/OFF -->
+                <label class="mt-1.5 pt-1 border-t border-violet-200/60 flex items-center justify-between cursor-pointer">
+                    <span class="text-[10px] text-slate-700 font-medium">地図上の「旧国名ラベル」を表示</span>
+                    <input type="checkbox" id="layer-kuni-labels" checked class="w-3.5 h-3.5 text-violet-600 rounded focus:ring-violet-500 cursor-pointer">
+                </label>
+            </div>
+
+            <!-- 4. 現在の都道府県 -->
             <label class="flex items-center justify-between p-2 rounded-lg bg-rose-50/60 hover:bg-rose-50 border border-rose-200/80 cursor-pointer transition">
                 <div class="flex items-center gap-2">
                     <input type="checkbox" id="layer-pref" checked class="w-4 h-4 text-rose-600 rounded focus:ring-rose-500 cursor-pointer">
                     <div>
-                        <span class="font-bold text-slate-800 block">3. 現在の都道府県</span>
+                        <span class="font-bold text-slate-800 block">4. 現在の都道府県</span>
                         <span class="text-[10px] text-slate-600">47都道府県の境界線（赤破線）</span>
                     </div>
                 </div>
@@ -226,25 +274,34 @@
             </label>
         </div>
 
-        <!-- 凡例（藩の格付け） -->
-        <div class="pt-1.5 border-t border-slate-200">
-            <span class="text-[10px] font-bold text-slate-500 block mb-1">江戸時代の支配区分（隣接識別配色）</span>
-            <div class="grid grid-cols-2 gap-1 text-[11px]">
-                <div class="flex items-center gap-1.5">
-                    <span class="w-3 h-3 rounded-full inline-block" style="background:#7c3aed;"></span>
-                    <span>御三家・親藩</span>
+        <!-- 凡例（藩の格付け & 令制国の五畿七道） -->
+        <div class="pt-1.5 border-t border-slate-200 space-y-1.5">
+            <div>
+                <span class="text-[10px] font-bold text-slate-500 block mb-1">江戸時代の藩（支配区分）</span>
+                <div class="grid grid-cols-2 gap-1 text-[10px]">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#7c3aed;"></span>
+                        <span>御三家・親藩</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#2563eb;"></span>
+                        <span>譜代大名</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#059669;"></span>
+                        <span>外様大名</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#d97706;"></span>
+                        <span>天領（幕府直轄）</span>
+                    </div>
                 </div>
-                <div class="flex items-center gap-1.5">
-                    <span class="w-3 h-3 rounded-full inline-block" style="background:#2563eb;"></span>
-                    <span>譜代大名</span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <span class="w-3 h-3 rounded-full inline-block" style="background:#059669;"></span>
-                    <span>外様大名</span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <span class="w-3 h-3 rounded-full inline-block" style="background:#d97706;"></span>
-                    <span>天領（幕府直轄）</span>
+            </div>
+            <div class="pt-1 border-t border-slate-100">
+                <span class="text-[10px] font-bold text-slate-500 block mb-0.5">令制国（旧国名・五畿七道）</span>
+                <div class="flex items-center justify-between text-[10px] text-slate-600">
+                    <span class="flex items-center gap-1"><span class="w-3 h-0.5 border-t-2 border-dashed border-violet-700 inline-block"></span> 旧国境（紫紺一点鎖線）</span>
+                    <span class="px-1.5 py-0.2 bg-violet-100 text-violet-800 rounded-full font-serif-jp font-bold text-[9px]">〇〇国</span>
                 </div>
             </div>
         </div>
@@ -1291,6 +1348,483 @@
         }
 
         // ============================================================================
+        // 1-B. 令制国（旧国名・五畿七道68か国＋蝦夷地・琉球国）マスターデータ
+        // ============================================================================
+        const RYOSEIKOKU_MASTER = [
+            // --- 畿内（5か国） ---
+            {
+                id: "yamashiro", gokishichido: "畿内", name: "山城国", reading: "やましろのくに", prefName: "京都府南部",
+                center: [34.98, 135.76],
+                feature: "平安京（京都）が置かれた日本の政治・文化の中心地。宇治茶や西陣織・京友禅などの伝統産業が花開きました。",
+                prefCodes: ["26"],
+                match: (lng, lat, n) => lat < 35.03 && !n.includes("亀岡") && !n.includes("南丹") && !n.includes("京丹波")
+            },
+            {
+                id: "yamato", gokishichido: "畿内", name: "大和国", reading: "やまとのくに", prefName: "奈良県",
+                center: [34.55, 135.80],
+                feature: "飛鳥・藤原京・平城京が置かれた古代国家発祥の地。東大寺・興福寺などの大寺社や吉野林業で栄えました。",
+                prefCodes: ["29"]
+            },
+            {
+                id: "kawachi", gokishichido: "畿内", name: "河内国", reading: "かわちのくに", prefName: "大阪府東部",
+                center: [34.62, 135.62],
+                feature: "生駒山地・金剛山地の西麓から大阪平野東部に広がる国。大和川付け替え後は河内木綿の産地として発展しました。",
+                prefCodes: ["27"],
+                match: (lng, lat, n) => lng > 135.53 && lat < 34.85 && !n.includes("堺") && !n.includes("岸和田") && !n.includes("和泉") && !n.includes("泉大津") && !n.includes("貝塚") && !n.includes("泉佐野") && !n.includes("富田林") && !n.includes("河内長野") && !n.includes("松原") && !n.includes("羽曳野") && !n.includes("藤井寺") && !n.includes("大阪狭山") && !n.includes("忠岡") && !n.includes("熊取") && !n.includes("田尻") && !n.includes("岬") && !n.includes("太子") && !n.includes("河南") && !n.includes("千早赤阪") ? true : (n.includes("枚方") || n.includes("寝屋川") || n.includes("交野") || n.includes("四條畷") || n.includes("大東") || n.includes("東大阪") || n.includes("八尾") || n.includes("柏原") || n.includes("松原") || n.includes("羽曳野") || n.includes("藤井寺") || n.includes("富田林") || n.includes("河内長野") || n.includes("大阪狭山") || n.includes("太子") || n.includes("河南") || n.includes("千早赤阪"))
+            },
+            {
+                id: "izumi", gokishichido: "畿内", name: "和泉国", reading: "いずみのくに", prefName: "大阪府南西部",
+                center: [34.48, 135.42],
+                feature: "国際貿易港・堺をはじめ大阪湾南岸（泉州地域）を占める国。綿織物・刃物・鉄砲鍛冶や海運業で繁栄しました。",
+                prefCodes: ["27"],
+                match: (lng, lat, n) => lat < 34.61 || n.includes("堺") || n.includes("高石") || n.includes("泉大津") || n.includes("和泉") || n.includes("岸和田") || n.includes("貝塚") || n.includes("泉佐野") || n.includes("泉南") || n.includes("阪南") || n.includes("忠岡") || n.includes("熊取") || n.includes("田尻") || n.includes("岬")
+            },
+            {
+                id: "settsu", gokishichido: "畿内", name: "摂津国", reading: "せっつのくに", prefName: "大阪府北部・兵庫県南東部",
+                center: [34.77, 135.38],
+                feature: "大坂（天下の台所）・兵庫津・西宮を擁する瀬戸内海運の心臓部。灘五郷の酒造業や商業が日本一の発展を遂げました。",
+                prefCodes: ["27", "28"],
+                match: (lng, lat, n, pref) => (pref === "27") || (pref === "28" && lng > 135.11 && !n.includes("丹波") && !n.includes("洲本") && !n.includes("南あわじ") && !n.includes("淡路"))
+            },
+
+            // --- 東海道（15か国） ---
+            {
+                id: "iga", gokishichido: "東海道", name: "伊賀国", reading: "いがのくに", prefName: "三重県西部",
+                center: [34.76, 136.13],
+                feature: "四方を山に囲まれた伊賀盆地（伊賀上野・名張）を占める国。伊賀流忍術や松尾芭蕉の生誕地、伊賀焼で知られます。",
+                prefCodes: ["24"],
+                match: (lng, lat, n) => n.includes("伊賀") || n.includes("名張")
+            },
+            {
+                id: "ise", gokishichido: "東海道", name: "伊勢国", reading: "いせのくに", prefName: "三重県中北部",
+                center: [34.65, 136.52],
+                feature: "伊勢神宮の門前町として全国から「お伊勢参り」の旅人が集まり、伊勢商人や松阪木綿・四日市萬古焼で栄えました。",
+                prefCodes: ["24"],
+                match: (lng, lat, n) => !n.includes("鳥羽") && !n.includes("志摩") && !n.includes("尾鷲") && !n.includes("熊野") && !n.includes("紀北") && !n.includes("御浜") && !n.includes("紀宝")
+            },
+            {
+                id: "shima", gokishichido: "東海道", name: "志摩国", reading: "しまのくに", prefName: "三重県志摩半島",
+                center: [34.42, 136.84],
+                feature: "リアス式海岸の志摩半島一帯を占め、古来より朝廷に海産物を献上する「御食国（みけつくに）」として海女漁や水軍が活躍しました。",
+                prefCodes: ["24"],
+                match: (lng, lat, n) => n.includes("鳥羽") || n.includes("志摩")
+            },
+            {
+                id: "owari", gokishichido: "東海道", name: "尾張国", reading: "おわりのくに", prefName: "愛知県西部",
+                center: [35.18, 136.88],
+                feature: "濃尾平野の肥沃な大地と木曽川水運に恵まれた国。織田信長・豊臣秀吉を生み、江戸時代は御三家筆頭・尾張藩が治めました。",
+                prefCodes: ["23"],
+                match: (lng, lat, n) => lng < 137.04
+            },
+            {
+                id: "mikawa", gokishichido: "東海道", name: "三河国", reading: "みかわのくに", prefName: "愛知県東部",
+                center: [34.93, 137.25],
+                feature: "徳川家康と三河武士団発祥の地。江戸時代には多くの譜代大名が配置され、三河木綿や八丁味噌・花火製造が発達しました。",
+                prefCodes: ["23"]
+            },
+            {
+                id: "totomi", gokishichido: "東海道", name: "遠江国", reading: "とおとうみのくに", prefName: "静岡県西部",
+                center: [34.82, 137.88],
+                feature: "浜名湖（遠つ淡海）と天竜川・大井川に挟まれた東海道の要衝。浜松・掛川などの城下町と遠州織物・茶業が栄えました。",
+                prefCodes: ["22"],
+                match: (lng, lat, n) => lng < 138.13
+            },
+            {
+                id: "suruga", gokishichido: "東海道", name: "駿河国", reading: "するがのくに", prefName: "静岡県中部",
+                center: [35.03, 138.42],
+                feature: "富士山南麓と駿河湾に面し、今川氏を経て徳川家康が大御所政治を行った駿府（静岡）を中心に東海道の要所となりました。",
+                prefCodes: ["22"],
+                match: (lng, lat, n) => lng < 138.88 && !n.includes("伊豆") && !n.includes("熱海") && !n.includes("伊東") && !n.includes("下田") && !n.includes("東伊豆") && !n.includes("河津") && !n.includes("南伊豆") && !n.includes("松崎") && !n.includes("西伊豆") && !n.includes("函南") && !n.includes("三島")
+            },
+            {
+                id: "izu", gokishichido: "東海道", name: "伊豆国", reading: "いずのくに", prefName: "静岡県伊豆半島・伊豆諸島",
+                center: [34.92, 138.94],
+                feature: "伊豆半島と伊豆七島からなる国。源頼朝挙兵の地であり、江戸時代は天領として伊豆石・温泉・海産物や幕末の韮山反射炉で知られます。",
+                prefCodes: ["22"]
+            },
+            {
+                id: "kai", gokishichido: "東海道", name: "甲斐国", reading: "かいのくに", prefName: "山梨県",
+                center: [35.66, 138.56],
+                feature: "富士山と南アルプス等に囲まれた甲府盆地を中心に、武田信玄の領国経営（信玄堤・甲州金）の伝統が息づく山国です。",
+                prefCodes: ["19"]
+            },
+            {
+                id: "sagami", gokishichido: "東海道", name: "相模国", reading: "さがみのくに", prefName: "神奈川県中西部",
+                center: [35.38, 139.28],
+                feature: "鎌倉幕府が置かれた古都・鎌倉や箱根関所・小田原城を擁し、東海道と大山詣での街道が交わる関東南部の要衝です。",
+                prefCodes: ["14"],
+                match: (lng, lat, n) => lng < 139.52 && !n.includes("横浜") && !n.includes("川崎")
+            },
+            {
+                id: "musashi", gokishichido: "東海道", name: "武蔵国", reading: "むさしのくに", prefName: "東京都・埼玉県・神奈川県東部",
+                center: [35.80, 139.58],
+                feature: "江戸幕府の所在地である百万都市・江戸を中心に、現在の東京都・埼玉県および横浜・川崎を含む全国最大の石高を誇る大国です。",
+                prefCodes: ["13", "11", "14"]
+            },
+            {
+                id: "awa_chiba", gokishichido: "東海道", name: "安房国", reading: "あわのくに", prefName: "千葉県南部",
+                center: [35.03, 139.92],
+                feature: "房総半島南端の温暖な海洋国。江戸湾（東京湾）の入口に位置し、漁業・捕鯨や里見氏ゆかりの館山を中心に発展しました。",
+                prefCodes: ["12"],
+                match: (lng, lat, n) => lat < 35.18
+            },
+            {
+                id: "kazusa", gokishichido: "東海道", name: "上総国", reading: "かずさのくに", prefName: "千葉県中部",
+                center: [35.35, 140.15],
+                feature: "九十九里浜から房総丘陵・東京湾岸に広がる国。九十九里の地引網漁（干鰯生産）や上総掘りの井戸技術で知られます。",
+                prefCodes: ["12"],
+                match: (lng, lat, n) => lat < 35.58 && !n.includes("千葉") && !n.includes("習志野") && !n.includes("八千代") && !n.includes("佐倉") && !n.includes("四街道") && !n.includes("八街") && !n.includes("富里") && !n.includes("成田") && !n.includes("香取") && !n.includes("銚子") && !n.includes("旭") && !n.includes("匝瑳")
+            },
+            {
+                id: "shimousa", gokishichido: "東海道", name: "下総国", reading: "しもうさのくに", prefName: "千葉県北部・茨城県南西部",
+                center: [35.78, 140.18],
+                feature: "利根川下流域と江戸川東岸を占め、野田・銚子の醤油醸造業や佐倉藩・関宿藩・成田山新勝寺参詣で栄えた国です。",
+                prefCodes: ["12", "08"],
+                match: (lng, lat, n, pref) => (pref === "12") || (pref === "08" && lng < 139.95 && lat < 36.25)
+            },
+            {
+                id: "hitachi", gokishichido: "東海道", name: "常陸国", reading: "ひたちのくに", prefName: "茨城県の大半",
+                center: [36.35, 140.42],
+                feature: "筑波山と霞ヶ浦・太平洋に面する関東東部の大国。江戸時代は御三家・水戸徳川家が治め、水戸学や霞ヶ浦水運が栄えました。",
+                prefCodes: ["08"]
+            },
+
+            // --- 東山道（8か国） ---
+            {
+                id: "omi", gokishichido: "東山道", name: "近江国", reading: "おうみのくに", prefName: "滋賀県",
+                center: [35.15, 136.05],
+                feature: "日本最大の湖・琵琶湖を中心に中山道・東海道・北陸道が交わる交通の要衝。「近江商人」が全国で商業ネットワークを築きました。",
+                prefCodes: ["25"]
+            },
+            {
+                id: "mino", gokishichido: "東山道", name: "美濃国", reading: "みののくに", prefName: "岐阜県南部",
+                center: [35.48, 136.82],
+                feature: "「美濃を制する者は天下を制す」と言われた戦略上の要地。関ヶ原の舞台であり、美濃和紙・関の刃物・美濃焼が発達しました。",
+                prefCodes: ["21"],
+                match: (lng, lat, n) => lat < 35.82
+            },
+            {
+                id: "hida", gokishichido: "東山道", name: "飛騨国", reading: "ひだのくに", prefName: "岐阜県北部",
+                center: [36.14, 137.25],
+                feature: "飛騨山脈（北アルプス）に囲まれた山国。優れた建築技術を持つ「飛騨の匠」と良質なヒノキ材で知られ、江戸時代は一国天領でした。",
+                prefCodes: ["21"]
+            },
+            {
+                id: "shinano", gokishichido: "東山道", name: "信濃国", reading: "しなののくに", prefName: "長野県",
+                center: [36.15, 138.05],
+                feature: "日本の屋根と呼ばれる山岳・盆地国家。善光寺や諏訪大社の信仰と、中山道・甲州街道の宿場町、養蚕・製糸・蕎麦文化で栄えました。",
+                prefCodes: ["20"]
+            },
+            {
+                id: "kozuke", gokishichido: "東山道", name: "上野国", reading: "こうずけのくに", prefName: "群馬県",
+                center: [36.45, 139.05],
+                feature: "赤城・榛名・妙義の上毛三山と利根川上流域を占め、古来より馬産や養蚕・生糸・絹織物（桐生織・伊勢崎銘仙）が盛んな国です。",
+                prefCodes: ["10"]
+            },
+            {
+                id: "shimotsuke", gokishichido: "東山道", name: "下野国", reading: "しもつけのくに", prefName: "栃木県",
+                center: [36.58, 139.88],
+                feature: "徳川家康を祀る日光東照宮の聖地であり、日光街道・奥州街道が通る北関東の要衝。足利学校や那須野が原でも知られます。",
+                prefCodes: ["09"]
+            },
+            {
+                id: "mutsu", gokishichido: "東山道", name: "陸奥国（奥州）", reading: "むつのくに", prefName: "福島・宮城・岩手・青森県",
+                center: [38.90, 140.95],
+                feature: "白河の関から本州最北端・下北半島まで及ぶ日本最大の令制国。奥州藤原氏の平泉文化を経て、伊達・南部・津軽・会津などの大藩が並びました。",
+                prefCodes: ["02", "03", "04", "07"]
+            },
+            {
+                id: "dewa", gokishichido: "東山道", name: "出羽国（羽州）", reading: "でわのくに", prefName: "山形県・秋田県",
+                center: [39.05, 140.15],
+                feature: "日本海側に面した東北の大国。最上川・雄物川流域の豊かな米どころであり、酒田港・秋田港を通じた北前船交易で繁栄しました。",
+                prefCodes: ["05", "06"]
+            },
+
+            // --- 北陸道（7か国） ---
+            {
+                id: "wakasa", gokishichido: "北陸道", name: "若狭国", reading: "わかさのくに", prefName: "福井県南部（嶺南）",
+                center: [35.49, 135.74],
+                feature: "若狭湾に面し、古代から都へ塩や海産物を供給した「御食国」。小浜から京都へ続く「鯖街道」の起点として栄えました。",
+                prefCodes: ["18"],
+                match: (lng, lat, n) => lng < 135.95
+            },
+            {
+                id: "echizen", gokishichido: "北陸道", name: "越前国", reading: "えちぜんのくに", prefName: "福井県北部（嶺北）",
+                center: [35.98, 136.25],
+                feature: "越前和紙・越前打刃物・越前焼など伝統工芸の宝庫。朝倉氏の一乗谷を経て、江戸時代は親藩・福井藩が北陸の要を抑えました。",
+                prefCodes: ["18"]
+            },
+            {
+                id: "kaga_kuni", gokishichido: "北陸道", name: "加賀国", reading: "かがのくに", prefName: "石川県南部",
+                center: [36.45, 136.58],
+                feature: "霊峰白山を仰ぐ加賀平野の国。戦国期の「百姓の持ちたる国（加賀一向一揆）」を経て、前田家百万石の城下町・金沢を中心に文化が栄えました。",
+                prefCodes: ["17"],
+                match: (lng, lat, n) => lat < 36.75 && !n.includes("七尾") && !n.includes("輪島") && !n.includes("珠洲") && !n.includes("羽咋") && !n.includes("志賀") && !n.includes("宝達志水") && !n.includes("中能登") && !n.includes("穴水") && !n.includes("能登")
+            },
+            {
+                id: "noto", gokishichido: "北陸道", name: "能登国", reading: "のとのくに", prefName: "石川県北部（能登半島）",
+                center: [37.22, 136.90],
+                feature: "日本海に突き出た能登半島全域を占める国。揚げ浜式製塩や輪島塗、北前船の寄港地（輪島・七尾）として独自の海洋文化を育みました。",
+                prefCodes: ["17"]
+            },
+            {
+                id: "etchu", gokishichido: "北陸道", name: "越中国", reading: "えっちゅうのくに", prefName: "富山県",
+                center: [36.69, 137.21],
+                feature: "立山連峰の雪解け水が潤す富山平野の国。豊富な水資源による稲作と、「越中富山の売薬」の全国行商で知られます。",
+                prefCodes: ["16"]
+            },
+            {
+                id: "echigo", gokishichido: "北陸道", name: "越後国", reading: "えちごのくに", prefName: "新潟県本土",
+                center: [37.55, 138.85],
+                feature: "日本海沿岸に長く広がる大穀倉地帯。上杉謙信の本拠地であり、江戸時代には越後縮（小千谷縮）や新発田・長岡・高田の諸藩が栄えました。",
+                prefCodes: ["15"],
+                match: (lng, lat, n) => !n.includes("佐渡")
+            },
+            {
+                id: "sado", gokishichido: "北陸道", name: "佐渡国", reading: "さどのくに", prefName: "新潟県佐渡島",
+                center: [38.01, 138.36],
+                feature: "日本海最大の離島・佐渡島からなる一国。江戸時代は世界屈指の金銀産出量を誇る佐渡金山を抱え、幕府直轄の天領となりました。",
+                prefCodes: ["15"]
+            },
+
+            // --- 山陰道（8か国） ---
+            {
+                id: "tanba", gokishichido: "山陰道", name: "丹波国", reading: "たんばのくに", prefName: "京都府中部・兵庫県丹波",
+                center: [35.15, 135.38],
+                feature: "京都の北西に隣接する山間盆地の国。丹波栗・丹波黒豆・松茸などの豊かな食材と、明智光秀ゆかりの亀山・福知山城で知られます。",
+                prefCodes: ["26", "28"],
+                match: (lng, lat, n, pref) => (pref === "26" && lat < 35.38) || (pref === "28" && (n.includes("丹波") || n.includes("篠山")))
+            },
+            {
+                id: "tango", gokishichido: "山陰道", name: "丹後国", reading: "たんごのくに", prefName: "京都府北部",
+                center: [35.53, 135.15],
+                feature: "日本三景・天橋立と丹後半島を擁する日本海側の国。古代の丹後王国文化や浦島伝説、江戸時代の「丹後ちりめん」で栄えました。",
+                prefCodes: ["26"]
+            },
+            {
+                id: "tajima", gokishichido: "山陰道", name: "但馬国", reading: "たじまのくに", prefName: "兵庫県北部",
+                center: [35.42, 134.80],
+                feature: "城崎温泉や出石城下町、幕府の重要財源であった生野銀山を擁する国。現代の神戸ビーフのルーツである「但馬牛」の産地です。",
+                prefCodes: ["28"],
+                match: (lng, lat, n) => lat > 35.15
+            },
+            {
+                id: "inaba", gokishichido: "山陰道", name: "因幡国", reading: "いなばのくに", prefName: "鳥取県東部",
+                center: [35.45, 134.23],
+                feature: "鳥取砂丘と千代川流域を中心に広がる国。「因幡の白兎」神話の舞台であり、江戸時代は鳥取藩32万5千石の本拠地となりました。",
+                prefCodes: ["31"],
+                match: (lng, lat, n) => lng > 133.98
+            },
+            {
+                id: "hoki", gokishichido: "山陰道", name: "伯耆国", reading: "ほうきのくに", prefName: "鳥取県中西部",
+                center: [35.42, 133.65],
+                feature: "山陰の名峰・大山（だいせん）と倉吉・米子を中心に広がる国。豊富な砂鉄と木炭を活かした「たたら製鉄」と倉吉絣で栄えました。",
+                prefCodes: ["31"]
+            },
+            {
+                id: "izumo", gokishichido: "山陰道", name: "出雲国", reading: "いずものくに", prefName: "島根県東部",
+                center: [35.38, 132.95],
+                feature: "出雲大社を擁する神話の国。斐伊川流域の穀倉地帯とたたら製鉄、江戸時代は親藩・松江藩の城下町文化が花開きました。",
+                prefCodes: ["32"],
+                match: (lng, lat, n) => lng > 132.55 && !n.includes("隠岐") && !n.includes("海士") && !n.includes("西ノ島") && !n.includes("知夫")
+            },
+            {
+                id: "iwami", gokishichido: "山陰道", name: "石見国", reading: "いわみのくに", prefName: "島根県西部",
+                center: [34.85, 132.05],
+                feature: "世界遺産・石見銀山を擁し、16〜17世紀には世界の銀産出量の約3分の1を占めた鉱山・海運の国。石見神楽や石州和紙でも有名です。",
+                prefCodes: ["32"],
+                match: (lng, lat, n) => !n.includes("隠岐") && !n.includes("海士") && !n.includes("西ノ島") && !n.includes("知夫")
+            },
+            {
+                id: "oki", gokishichido: "山陰道", name: "隠岐国", reading: "おきのくに", prefName: "島根県隠岐諸島",
+                center: [36.20, 133.30],
+                feature: "日本海に浮かぶ隠岐諸島からなる一国。後鳥羽上皇や後醍醐天皇の配流地として歴史に名を残し、北前船の風待ち港として栄えました。",
+                prefCodes: ["32"]
+            },
+
+            // --- 山陽道（8か国） ---
+            {
+                id: "harima", gokishichido: "山陽道", name: "播磨国", reading: "はりまのくに", prefName: "兵庫県南西部",
+                center: [34.88, 134.72],
+                feature: "世界遺産・姫路城や赤穂・龍野を擁する山陽道最大の要衝。播磨灘の製塩業・播州織・手延べそうめん・酒米（山田錦）で繁栄しました。",
+                prefCodes: ["28"],
+                match: (lng, lat, n) => !n.includes("洲本") && !n.includes("南あわじ") && !n.includes("淡路")
+            },
+            {
+                id: "mimasaka", gokishichido: "山陰道・山陽道（山陽道）", name: "美作国", reading: "みまさかのくに", prefName: "岡山県北部",
+                center: [35.06, 133.95],
+                feature: "中国山地南麓の津山盆地を中心に広がる内陸国。出雲街道の要衝・津山城下町を中心に学問（洋学）や林業・和牛生産が発達しました。",
+                prefCodes: ["33"],
+                match: (lng, lat, n) => lat > 34.92
+            },
+            {
+                id: "bizen", gokishichido: "山陽道", name: "備前国", reading: "びぜんのくに", prefName: "岡山県南東部",
+                center: [34.70, 134.05],
+                feature: "日本六古窯の一つ「備前焼」や名刀「備前長船」で知られる国。岡山藩による干拓開発と閑谷学校の庶民教育が栄えました。",
+                prefCodes: ["33"],
+                match: (lng, lat, n) => lng > 133.83
+            },
+            {
+                id: "bitchu", gokishichido: "山陽道", name: "備中国", reading: "びっちゅうのくに", prefName: "岡山県西部",
+                center: [34.72, 133.58],
+                feature: "高梁川流域と瀬戸内海沿岸（倉敷・玉島・笠岡）を占める国。備中松山城や、幕府天領・倉敷の綿花集散地として繁栄しました。",
+                prefCodes: ["33"]
+            },
+            {
+                id: "bingo", gokishichido: "山陽道", name: "備後国", reading: "びんごのくに", prefName: "広島県東部",
+                center: [34.55, 133.25],
+                feature: "鞆の浦や尾道など瀬戸内海屈指の港町と福山城を擁する国。備後畳表や絣、中国山地のたたら製鉄で栄えました。",
+                prefCodes: ["34"],
+                match: (lng, lat, n) => lng > 133.05
+            },
+            {
+                id: "aki", gokishichido: "山陽道", name: "安芸国", reading: "あきのくに", prefName: "広島県西部",
+                center: [34.45, 132.50],
+                feature: "世界遺産・厳島神社（安芸の宮島）を擁し、毛利元就を経て浅野家42万6千石の広島藩が治めた瀬戸内海運の中心国です。",
+                prefCodes: ["34"]
+            },
+            {
+                id: "suo", gokishichido: "山陽道", name: "周防国", reading: "すおうのくに", prefName: "山口県南東部",
+                center: [34.12, 131.78],
+                feature: "室町時代に大内氏が「西の京」山口の文化を花開かせた国。江戸時代は長州藩・岩国藩・徳山藩のもと製塩や和紙で栄えました。",
+                prefCodes: ["35"],
+                match: (lng, lat, n) => lng > 131.42 && !n.includes("萩") && !n.includes("阿武")
+            },
+            {
+                id: "nagato", gokishichido: "山陽道", name: "長門国", reading: "ながとのくに", prefName: "山口県北西部",
+                center: [34.25, 131.18],
+                feature: "本州最西端・関門海峡（下関）と日本海側の萩を擁する国。壇ノ浦の戦いから明治維新の胎動まで日本史の転換点となりました。",
+                prefCodes: ["35"]
+            },
+
+            // --- 南海道（6か国） ---
+            {
+                id: "kii", gokishichido: "南海道", name: "紀伊国", reading: "きいのくに", prefName: "和歌山県・三重県南部",
+                center: [33.95, 135.45],
+                feature: "高野山・熊野三山への信仰（熊野古道）と紀州みかん・林業・捕鯨で栄えた国。江戸時代は御三家・紀州徳川家が治めました。",
+                prefCodes: ["30", "24"]
+            },
+            {
+                id: "awaji", gokishichido: "南海道", name: "淡路国", reading: "あわじのくに", prefName: "兵庫県淡路島",
+                center: [34.35, 134.85],
+                feature: "『古事記』の国生み神話で最初に生まれた島とされる国。江戸時代は徳島藩蜂須賀家が治め、淡路人形浄瑠璃が栄えました。",
+                prefCodes: ["28"]
+            },
+            {
+                id: "awa_tokushima", gokishichido: "南海道", name: "阿波国", reading: "あわのくに", prefName: "徳島県",
+                center: [33.95, 134.25],
+                feature: "吉野川流域で生産される「阿波藍」の全国流通と阿波おどりで知られる国。江戸時代は徳島藩25万7千石が統治しました。",
+                prefCodes: ["36"]
+            },
+            {
+                id: "sanuki", gokishichido: "南海道", name: "讃岐国", reading: "さぬきのくに", prefName: "香川県",
+                center: [34.25, 133.95],
+                feature: "弘法大師・空海の生誕地であり金刀比羅宮への参詣で賑わった国。讃岐三白（砂糖・塩・綿）と讃岐うどんの食文化を育みました。",
+                prefCodes: ["37"]
+            },
+            {
+                id: "iyo", gokishichido: "南海道", name: "伊予国", reading: "いよのくに", prefName: "愛媛県",
+                center: [33.75, 132.85],
+                feature: "日本最古の温泉・道後温泉と瀬戸内水軍（村上水軍）で知られる国。江戸時代は松山・宇和島・大洲・今治など8藩が並びました。",
+                prefCodes: ["38"]
+            },
+            {
+                id: "tosa", gokishichido: "南海道", name: "土佐国", reading: "とさのくに", prefName: "高知県",
+                center: [33.55, 133.45],
+                feature: "太平洋に面した南国の雄国。紀貫之『土佐日記』の舞台であり、江戸時代は山内家の土佐藩のもと林業や鰹節産業が発達しました。",
+                prefCodes: ["39"]
+            },
+
+            // --- 西海道（11か国） ---
+            {
+                id: "chikuzen", gokishichido: "西海道", name: "筑前国", reading: "ちくぜんのくに", prefName: "福岡県北西部",
+                center: [33.58, 130.48],
+                feature: "太宰府と国際貿易都市・博多を擁する九州政治・外交の要衝。江戸時代は黒田家の福岡藩が治め、長崎警備の重責を担いました。",
+                prefCodes: ["40"],
+                match: (lng, lat, n) => lat > 33.36 && lng < 130.78 && !n.includes("小郡") && !n.includes("大刀洗")
+            },
+            {
+                id: "chikugo", gokishichido: "西海道", name: "筑後国", reading: "ちくごのくに", prefName: "福岡県南部",
+                center: [33.25, 130.52],
+                feature: "九州最大の大河・筑後川流域の豊かな穀倉地帯。江戸時代は久留米藩（有馬家）と柳川藩（立花家）が治め、久留米絣などが栄えました。",
+                prefCodes: ["40"],
+                match: (lng, lat, n) => lng < 130.88
+            },
+            {
+                id: "buzen", gokishichido: "西海道", name: "豊前国", reading: "ぶぜんのくに", prefName: "福岡県東部・大分県北部",
+                center: [33.68, 131.02],
+                feature: "関門海峡を望む小倉から宇佐神宮のある中津・宇佐平野に広がる国。譜代の小倉藩・中津藩が九州諸大名の監視役を担いました。",
+                prefCodes: ["40", "44"],
+                match: (lng, lat, n, pref) => (pref === "40") || (pref === "44" && (n.includes("中津") || n.includes("宇佐")))
+            },
+            {
+                id: "bungo", gokishichido: "西海道", name: "豊後国", reading: "ぶんごのくに", prefName: "大分県の大半",
+                center: [33.15, 131.52],
+                feature: "大友宗麟の南蛮文化や別府・由布院の温泉群、日田の西国筋郡代（天領）など多様な歴史を持つ国。江戸時代は小藩分立の地でした。",
+                prefCodes: ["44"]
+            },
+            {
+                id: "hizen", gokishichido: "西海道", name: "肥前国", reading: "ひぜんのくに", prefName: "佐賀県・長崎県本土",
+                center: [33.18, 130.05],
+                feature: "有田焼・伊万里焼・唐津焼など日本磁器発祥の地であり、鎖国唯一の窓口・長崎出島や平戸を擁する日本近代化の玄関口です。",
+                prefCodes: ["41", "42"],
+                match: (lng, lat, n, pref) => (pref === "41") || (pref === "42" && !n.includes("壱岐") && !n.includes("対馬"))
+            },
+            {
+                id: "higo", gokishichido: "西海道", name: "肥後国", reading: "ひごのくに", prefName: "熊本県",
+                center: [32.72, 130.72],
+                feature: "阿蘇山と有明海・天草諸島を擁する火の国。加藤清正を経て細川家54万石の熊本藩と相良家の人吉藩が統治しました。",
+                prefCodes: ["43"]
+            },
+            {
+                id: "hyuga", gokishichido: "西海道", name: "日向国", reading: "ひゅうがのくに", prefName: "宮崎県",
+                center: [32.15, 131.42],
+                feature: "高千穂をはじめ記紀神話の舞台が数多く残る国。江戸時代は延岡・高鍋・佐土原・飫肥の諸藩が林業や馬産で栄えました。",
+                prefCodes: ["45"]
+            },
+            {
+                id: "osumi", gokishichido: "西海道", name: "大隅国", reading: "おおすみのくに", prefName: "鹿児島県東部・奄美群島",
+                center: [31.48, 130.88],
+                feature: "桜島・大隅半島と種子島・屋久島・奄美群島を含む国。鉄砲伝来の地・種子島や黒砂糖生産で薩摩藩の財政を支えました。",
+                prefCodes: ["46"],
+                match: (lng, lat, n) => lng > 130.68 || n.includes("西之表") || n.includes("中種子") || n.includes("南種子") || n.includes("屋久島") || n.includes("奄美") || n.includes("大和") || n.includes("宇検") || n.includes("瀬戸内") || n.includes("龍郷") || n.includes("喜界") || n.includes("徳之島") || n.includes("天城") || n.includes("伊仙") || n.includes("和泊") || n.includes("知名") || n.includes("与論")
+            },
+            {
+                id: "satsuma_kuni", gokishichido: "西海道", name: "薩摩国", reading: "さつまのくに", prefName: "鹿児島県西部",
+                center: [31.65, 130.42],
+                feature: "薩摩半島と甑島列島など鹿児島県西部を占める国。鎌倉時代から約700年にわたり島津氏が統治し、明治維新の原動力となりました。",
+                prefCodes: ["46"]
+            },
+            {
+                id: "iki", gokishichido: "西海道", name: "壱岐国", reading: "いきのくに", prefName: "長崎県壱岐島",
+                center: [33.78, 129.72],
+                feature: "玄界灘に浮かぶ壱岐島からなる一国。『魏志倭人伝』にも登場する大陸外交・海上交通の要衝で、江戸時代は平戸藩領でした。",
+                prefCodes: ["42"],
+                match: (lng, lat, n) => n.includes("壱岐")
+            },
+            {
+                id: "tsushima_kuni", gokishichido: "西海道", name: "対馬国", reading: "つしまのくに", prefName: "長崎県対馬",
+                center: [34.40, 129.33],
+                feature: "朝鮮半島まで約50kmの国境の島。宗氏が統治し、朝鮮通信使の招聘や日朝貿易を独占的に担う外交の窓口となりました。",
+                prefCodes: ["42"]
+            },
+
+            // --- 蝦夷地・琉球国 ---
+            {
+                id: "ezochi_kuni", gokishichido: "蝦夷地", name: "蝦夷地（のち北海道11か国）", reading: "えぞち", prefName: "北海道",
+                center: [43.06, 141.35],
+                feature: "江戸時代までは令制国の外（蝦夷地）とされ、明治2年（1869年）に松浦武四郎の建言により渡島・石狩・胆振など北海道11か国が置かれました。",
+                prefCodes: ["01"]
+            },
+            {
+                id: "ryukyu_kuni", gokishichido: "琉球国", name: "琉球国", reading: "りゅうきゅうこく", prefName: "沖縄県",
+                center: [26.21, 127.68],
+                feature: "首里城を王都とし、東アジアの中継貿易（万国津梁）で栄えた王国。江戸時代は薩摩藩の付庸国となりつつ独自の王国文化を維持しました。",
+                prefCodes: ["47"]
+            }
+        ];
+
+        // ============================================================================
         // 2. 高精細 GeoJSON データソースURL（市区町村レベル & 都道府県レベル）
         // ============================================================================
         const MUNICIPALITY_GEOJSON_URLS = [
@@ -1360,16 +1894,22 @@
         // ============================================================================
         let map;
         let osmLayer;
-        let hanPolygonLayerGroup; // 独立した藩ポリゴン専用グループ
-        let hanLabelLayerGroup;   // 藩名ラベル専用グループ（個別ON/OFF可能）
-        let prefLayerGroup;       // 現在の都道府県レイヤーグループ
+        let hanPolygonLayerGroup;  // 独立した藩ポリゴン専用グループ
+        let hanLabelLayerGroup;    // 藩名ラベル専用グループ（個別ON/OFF可能）
+        let kuniPolygonLayerGroup; // 令制国（旧国名）ポリゴン専用グループ
+        let kuniLabelLayerGroup;   // 旧国名ラベル専用グループ（個別ON/OFF可能）
+        let prefLayerGroup;        // 現在の都道府県レイヤーグループ
 
         let muniGeoJsonData = null;
         let prefGeoJsonData = null;
         let builtHanFeatures = [];
-        let hanGeoJsonLayerMap = {}; // han.id -> { layer, color, han }
-        let selectedHanId = null;    // 現在クリック選択されている藩ID
-        let currentFillOpacity = 0.55;
+        let builtKuniFeatures = [];
+        let hanGeoJsonLayerMap = {};  // han.id -> { layer, color, han }
+        let kuniGeoJsonLayerMap = {}; // kuni.id -> { layer, kuni }
+        let selectedHanId = null;     // 現在クリック選択されている藩ID
+        let currentFillOpacity = 0.50;
+        let currentKuniOpacity = 0.15;
+        let currentSearchMode = 'han'; // 'han' | 'kuni'
 
         window.onload = function() {
             initMap();
@@ -1417,10 +1957,12 @@
             }).addTo(map);
 
             hanPolygonLayerGroup = L.layerGroup().addTo(map);
+            kuniPolygonLayerGroup = L.layerGroup().addTo(map);
             hanLabelLayerGroup = L.layerGroup().addTo(map);
+            kuniLabelLayerGroup = L.layerGroup().addTo(map);
             prefLayerGroup = L.layerGroup().addTo(map);
 
-            updateLoadingStatus("全国の精密な市区町村・海岸線データを取得中...", 30);
+            updateLoadingStatus("全国の精密な市区町村・海岸線データを取得中...", 25);
             const [muniData, prefData] = await Promise.all([
                 fetchFirstAvailableJson(MUNICIPALITY_GEOJSON_URLS),
                 fetchFirstAvailableJson(PREF_GEOJSON_URLS)
@@ -1429,19 +1971,23 @@
             muniGeoJsonData = muniData;
             prefGeoJsonData = prefData;
 
-            updateLoadingStatus(`全国${EDO_HAN_MASTER.length}藩の領域を個別に分離・結合中...`, 65);
-            await new Promise(r => setTimeout(r, 40));
+            updateLoadingStatus(`全国${EDO_HAN_MASTER.length}藩の領域を個別に分離・結合中...`, 50);
+            await new Promise(r => setTimeout(r, 30));
             buildAndRenderIndependentHanLayers(muniData, prefData);
 
-            updateLoadingStatus("現在の都道府県境界レイヤーを重ね合わせ中...", 90);
+            updateLoadingStatus(`全国${RYOSEIKOKU_MASTER.length}の令制国（旧国名）境界を構築中...`, 75);
+            await new Promise(r => setTimeout(r, 30));
+            buildAndRenderRyoseikokuLayers(muniData, prefData);
+
+            updateLoadingStatus("現在の都道府県境界レイヤーを重ね合わせ中...", 92);
             renderPrefectureLayer(prefData);
 
             setupUIControls();
-            updateHanJumpDropdown();
+            updateSearchFilterUI();
 
             const statusBadge = document.getElementById('data-status-badge');
             if (muniData) {
-                statusBadge.textContent = `${EDO_HAN_MASTER.length}藩 独立精密版`;
+                statusBadge.textContent = `${EDO_HAN_MASTER.length}藩・${RYOSEIKOKU_MASTER.length}旧国`;
                 statusBadge.className = "text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold";
             } else if (prefData) {
                 statusBadge.textContent = "県境準拠モード";
@@ -1548,9 +2094,10 @@
                             selectHanPolygon(han.id);
                             const { lat, lng } = e.latlng;
                             const modernInfo = findModernLocationInfo(lat, lng);
-                            L.popup({ maxWidth: 320, className: 'edo-modern-popup' })
+                            const matchedKuni = findKuniAtLocation(lat, lng);
+                            L.popup({ maxWidth: 340, className: 'edo-modern-popup' })
                                 .setLatLng(e.latlng)
-                                .setContent(buildPopupContent(lat, lng, han, modernInfo))
+                                .setContent(buildPopupContent(lat, lng, han, matchedKuni, modernInfo))
                                 .openOn(map);
                         }
                     });
@@ -1562,63 +2109,225 @@
                 // 藩名の常時ラベルを配置（ON/OFF切替可能な専用グループに追加）
                 const shortName = han.name.split('（')[0];
                 const badgeColor = CATEGORY_BADGE_COLORS[han.category] || "#059669";
-                const labelMarker = L.marker(han.center, {
+                L.marker(han.center, {
                     icon: L.divIcon({
                         className: 'han-label-wrapper',
                         html: `<div class="han-label" style="border-left: 3px solid ${badgeColor};">${shortName}</div>`,
                         iconSize: null
                     }),
                     interactive: false
-                });
-                labelMarker.addTo(hanLabelLayerGroup);
-            });
-
-            // ポリゴン外の海域クリック時のイベント
-            map.on('click', function(e) {
-                clearSelectedHanHighlight();
-                const { lat, lng } = e.latlng;
-                const modernInfo = findModernLocationInfo(lat, lng);
-                const matchedHan = findHanAtLocation(lat, lng);
-                if (matchedHan) selectHanPolygon(matchedHan.id);
-
-                L.popup({ maxWidth: 320, className: 'edo-modern-popup' })
-                    .setLatLng(e.latlng)
-                    .setContent(buildPopupContent(lat, lng, matchedHan, modernInfo))
-                    .openOn(map);
+                }).addTo(hanLabelLayerGroup);
             });
         }
 
         /**
-         * 特定の独立藩を選択状態にして境界線と塗りを強調表示する
+         * 複数の市区町村ポリゴンをTurf.jsで安全に単一ポリゴンへ結合するヘルパー
          */
-        function selectHanPolygon(hanId) {
-            clearSelectedHanHighlight();
-            selectedHanId = hanId;
-            const entry = hanGeoJsonLayerMap[hanId];
-            if (entry && entry.layer) {
-                entry.layer.setStyle({
-                    weight: 3.5,
-                    color: '#fbbf24', // 鮮やかなゴールド枠線で選択中の独立藩を強調
-                    opacity: 1,
-                    fillOpacity: Math.min(0.88, currentFillOpacity + 0.28)
-                });
-                entry.layer.bringToFront();
+        function mergePolygonsSafely(features) {
+            if (!features || features.length === 0) return null;
+            if (features.length === 1) {
+                return JSON.parse(JSON.stringify(features[0]));
             }
+            let merged = JSON.parse(JSON.stringify(features[0]));
+            for (let i = 1; i < features.length; i++) {
+                try {
+                    const nextUnion = turf.union(merged, features[i]);
+                    if (nextUnion) {
+                        merged = nextUnion;
+                    }
+                } catch (e) {
+                    // 自己交差等でunionに失敗した場合はFeatureCollectionとしてフォールバック
+                    if (merged.type !== 'FeatureCollection') {
+                        merged = turf.featureCollection([merged, features[i]]);
+                    } else {
+                        merged.features.push(features[i]);
+                    }
+                }
+            }
+            return merged;
         }
 
-        function clearSelectedHanHighlight() {
-            if (selectedHanId && hanGeoJsonLayerMap[selectedHanId]) {
-                const prev = hanGeoJsonLayerMap[selectedHanId];
-                prev.layer.setStyle({
-                    weight: 1.4,
-                    color: '#1e293b',
-                    opacity: 0.75,
-                    fillOpacity: currentFillOpacity
-                });
+        /**
+         * 市区町村の重心座標から該当する令制国（旧国名）を割り当て
+         */
+        function assignFeatureToKuni(prefCode, lng, lat, muniName) {
+            const candidates = RYOSEIKOKU_MASTER.filter(k => k.prefCodes.includes(prefCode));
+            if (candidates.length === 0) return null;
+            if (candidates.length === 1) return candidates[0];
+
+            for (const cand of candidates) {
+                if (cand.match) {
+                    if (cand.match(lng, lat, muniName, prefCode)) {
+                        return cand;
+                    }
+                } else {
+                    return cand;
+                }
             }
-            selectedHanId = null;
+            return candidates[candidates.length - 1];
         }
 
+        // ============================================================================
+        // 4-B. 令制国（旧国名・五畿七道）ポリゴン生成・描画
+        // ============================================================================
+        function buildAndRenderRyoseikokuLayers(muniData, prefData) {
+            const kuniFeatureBuckets = {};
+            RYOSEIKOKU_MASTER.forEach(k => { kuniFeatureBuckets[k.id] = []; });
+
+            const sourceGeoJson = muniData || prefData;
+            if (sourceGeoJson && sourceGeoJson.features) {
+                sourceGeoJson.features.forEach(feature => {
+                    if (!feature.geometry) return;
+                    const props = feature.properties || {};
+
+                    let prefCode = "";
+                    if (props.N03_007) {
+                        prefCode = String(props.N03_007).substring(0, 2);
+                    } else {
+                        const rawPref = props.N03_001 || props.nam_ja || props.name_ja || props.nam || "";
+                        const cleanEn = rawPref.replace(/\s*(Prefecture|Ken|Fu|To)$/i, "").trim();
+                        const jaPref = PREF_EN_TO_JA[cleanEn] || rawPref;
+                        prefCode = PREF_NAME_TO_CODE[jaPref] || "";
+                    }
+
+                    const muniName = (props.N03_003 || "") + (props.N03_004 || "");
+                    let centerCoords = [137.0, 36.0];
+                    try {
+                        const c = turf.centerOfMass(feature);
+                        centerCoords = c.geometry.coordinates;
+                    } catch (e) {
+                        try {
+                            const c = turf.centroid(feature);
+                            centerCoords = c.geometry.coordinates;
+                        } catch (e2) {}
+                    }
+                    const [lng, lat] = centerCoords;
+
+                    const matchedKuni = assignFeatureToKuni(prefCode, lng, lat, muniName);
+                    if (matchedKuni) {
+                        kuniFeatureBuckets[matchedKuni.id].push(feature);
+                    }
+                });
+            }
+
+            RYOSEIKOKU_MASTER.forEach((kuni, idx) => {
+                const bucket = kuniFeatureBuckets[kuni.id];
+                if (bucket && bucket.length > 0) {
+                    let mergedFeature = mergePolygonsSafely(bucket);
+                    mergedFeature.properties = { kuniId: kuni.id, kuniData: kuni };
+                    builtKuniFeatures.push(mergedFeature);
+
+                    const hue = (265 + (idx * 17) % 40) % 360;
+                    const fillCol = `hsl(${hue}, 70%, 55%)`;
+
+                    const geoLayer = L.geoJSON(mergedFeature, {
+                        style: {
+                            color: '#5b21b6',
+                            weight: 2.2,
+                            opacity: 0.85,
+                            dashArray: '6, 3, 1.5, 3',
+                            fillColor: fillCol,
+                            fillOpacity: currentKuniOpacity
+                        },
+                        interactive: false
+                    });
+
+                    geoLayer.addTo(kuniPolygonLayerGroup);
+                    kuniGeoJsonLayerMap[kuni.id] = { layer: geoLayer, kuni: kuni };
+                }
+
+                // 旧国名ラベルを配置
+                const shortKuniName = kuni.name.split('（')[0];
+                L.marker(kuni.center, {
+                    icon: L.divIcon({
+                        className: 'kuni-label-wrapper',
+                        html: `<div class="kuni-label">${shortKuniName}</div>`,
+                        iconSize: null
+                    }),
+                    interactive: false
+                }).addTo(kuniLabelLayerGroup);
+            });
+        }
+
+        // ============================================================================
+        // 4-C. 現在の都道府県境界レイヤー＆マップ全体クリックイベント
+        // ============================================================================
+        function renderPrefectureLayer(prefData) {
+            if (prefData && prefData.features) {
+                prefData.features.forEach(f => {
+                    const props = f.properties || {};
+                    const raw = props.N03_001 || props.nam_ja || props.name_ja || props.nam || "";
+                    const cleanEn = raw.replace(/\s*(Prefecture|Ken|Fu|To)$/i, "").trim();
+                    props.normalizedName = PREF_EN_TO_JA[cleanEn] || raw;
+                });
+
+                L.geoJSON(prefData, {
+                    style: {
+                        color: '#e11d48',
+                        weight: 1.8,
+                        opacity: 0.85,
+                        dashArray: '4, 4',
+                        fillOpacity: 0
+                    },
+                    interactive: false
+                }).addTo(prefLayerGroup);
+
+                prefData.features.forEach(feature => {
+                    try {
+                        const c = turf.centerOfMass(feature);
+                        const [lng, lat] = c.geometry.coordinates;
+                        const name = feature.properties.normalizedName || "";
+                        if (name) {
+                            L.marker([lat, lng], {
+                                icon: L.divIcon({
+                                    className: 'pref-label-wrapper',
+                                    html: `<div class="pref-label">${name}</div>`,
+                                    iconSize: null
+                                }),
+                                interactive: false
+                            }).addTo(prefLayerGroup);
+                        }
+                    } catch (e) {}
+                });
+            } else {
+                FALLBACK_PREF_CENTERS.forEach(pref => {
+                    L.marker(pref.center, {
+                        icon: L.divIcon({
+                            className: 'pref-label-wrapper',
+                            html: `<div class="pref-label">${pref.name}</div>`,
+                            iconSize: null
+                        }),
+                        interactive: false
+                    }).addTo(prefLayerGroup);
+                });
+            }
+
+            // 藩レイヤーがOFFの時や海域・空白地をクリックした際の統合判定イベント
+            map.on('click', function(e) {
+                clearSelectedHanHighlight();
+                const { lat, lng } = e.latlng;
+                const matchedHan = findHanAtLocation(lat, lng);
+                const matchedKuni = findKuniAtLocation(lat, lng);
+                const modernInfo = findModernLocationInfo(lat, lng);
+
+                if (matchedHan) {
+                    selectHanPolygon(matchedHan.id);
+                }
+
+                L.popup({ maxWidth: 340, className: 'edo-modern-popup' })
+                    .setLatLng(e.latlng)
+                    .setContent(buildPopupContent(lat, lng, matchedHan, matchedKuni, modernInfo))
+                    .openOn(map);
+            });
+        }
+
+        // ============================================================================
+        // 5. 自治体から藩への割り当て・選択ハイライト・座標逆引き判定関数群
+        // ============================================================================
+
+        /**
+         * 市区町村の重心座標・自治体名から該当する江戸時代の藩を割り当て
+         */
         function assignFeatureToHan(prefCode, lng, lat, muniName) {
             const candidates = EDO_HAN_MASTER.filter(h => h.prefCodes.includes(prefCode));
             if (candidates.length === 0) return null;
@@ -1636,325 +2345,383 @@
             return candidates[candidates.length - 1];
         }
 
-        function mergePolygonsSafely(features) {
-            if (features.length === 1) {
-                return JSON.parse(JSON.stringify(features[0]));
-            }
-            try {
-                let current = features.map(f => JSON.parse(JSON.stringify(f)));
-                while (current.length > 1) {
-                    const next = [];
-                    for (let i = 0; i < current.length; i += 2) {
-                        if (i + 1 < current.length) {
-                            try {
-                                const unified = turf.union(current[i], current[i + 1]);
-                                next.push(unified || current[i]);
-                            } catch (err) {
-                                next.push(current[i]);
-                                next.push(current[i + 1]);
-                            }
-                        } else {
-                            next.push(current[i]);
-                        }
-                    }
-                    if (next.length === current.length) {
-                        return turf.featureCollection(current);
-                    }
-                    current = next;
-                }
-                return current[0];
-            } catch (e) {
-                return turf.featureCollection(features);
-            }
-        }
-
-        // 現在の都道府県レイヤー描画
-        function renderPrefectureLayer(prefData) {
-            if (prefData && prefData.features) {
-                prefData.features.forEach(feature => {
-                    const props = feature.properties || {};
-                    let nameJa = props.N03_001 || props.nam_ja || props.name_ja || "";
-                    if (!nameJa && props.nam) {
-                        const cleanName = props.nam.replace(/\s*(Prefecture|Ken|Fu|To)$/i, "").trim();
-                        nameJa = PREF_EN_TO_JA[cleanName] || props.nam;
-                    }
-                    feature.properties.normalizedName = nameJa;
+        /**
+         * クリック選択された藩ポリゴンを強調表示
+         */
+        function selectHanPolygon(hanId) {
+            clearSelectedHanHighlight();
+            selectedHanId = hanId;
+            const entry = hanGeoJsonLayerMap[hanId];
+            if (entry && entry.layer) {
+                entry.layer.setStyle({
+                    weight: 3.5,
+                    color: '#fbbf24',
+                    opacity: 1,
+                    fillOpacity: Math.min(0.88, currentFillOpacity + 0.28)
                 });
-
-                L.geoJSON(prefData, {
-                    style: {
-                        color: '#e11d48',      // 現在の県境：鮮やかなローズレッド破線
-                        weight: 2.3,
-                        opacity: 0.92,
-                        dashArray: '6, 4',
-                        fillColor: '#ffffff',
-                        fillOpacity: 0.0
-                    },
-                    interactive: false
-                }).addTo(prefLayerGroup);
+                entry.layer.bringToFront();
             }
-
-            FALLBACK_PREF_CENTERS.forEach(pref => {
-                L.marker(pref.center, {
-                    icon: L.divIcon({
-                        className: 'pref-label-wrapper',
-                        html: `<div class="pref-label">${pref.name}</div>`,
-                        iconSize: null
-                    }),
-                    interactive: false
-                }).addTo(prefLayerGroup);
-            });
         }
 
-        // ============================================================================
-        // 5. 幾何判定＆詳細ポップアップ生成
-        // ============================================================================
+        /**
+         * 選択中の藩ポリゴン強調表示を解除
+         */
+        function clearSelectedHanHighlight() {
+            if (selectedHanId && hanGeoJsonLayerMap[selectedHanId]) {
+                const prev = hanGeoJsonLayerMap[selectedHanId];
+                prev.layer.setStyle({
+                    weight: 1.4,
+                    color: '#1e293b',
+                    opacity: 0.75,
+                    fillOpacity: currentFillOpacity
+                });
+            }
+            selectedHanId = null;
+        }
+
+        /**
+         * クリック座標(lat, lng)が含まれる藩を検索
+         */
         function findHanAtLocation(lat, lng) {
             const pt = turf.point([lng, lat]);
-            for (const feat of builtHanFeatures) {
+            for (const feature of builtHanFeatures) {
                 try {
-                    if (feat.type === 'FeatureCollection') {
-                        for (const sub of feat.features) {
-                            if (turf.booleanPointInPolygon(pt, sub)) return feat.properties.hanData;
+                    if (feature.type === 'FeatureCollection') {
+                        for (const f of feature.features) {
+                            if (turf.booleanPointInPolygon(pt, f)) return feature.properties.hanData;
                         }
-                    } else if (turf.booleanPointInPolygon(pt, feat)) {
-                        return feat.properties.hanData;
+                    } else if (turf.booleanPointInPolygon(pt, feature)) {
+                        return feature.properties.hanData;
                     }
                 } catch (e) {}
             }
             return null;
         }
 
+        /**
+         * クリック座標(lat, lng)が含まれる令制国（旧国名）を検索
+         */
+        function findKuniAtLocation(lat, lng) {
+            const pt = turf.point([lng, lat]);
+            for (const feature of builtKuniFeatures) {
+                try {
+                    if (feature.type === 'FeatureCollection') {
+                        for (const f of feature.features) {
+                            if (turf.booleanPointInPolygon(pt, f)) return feature.properties.kuniData;
+                        }
+                    } else if (turf.booleanPointInPolygon(pt, feature)) {
+                        return feature.properties.kuniData;
+                    }
+                } catch (e) {}
+            }
+            return null;
+        }
+
+        /**
+         * クリック座標(lat, lng)の現在の都道府県・市区町村名を逆引き判定
+         */
         function findModernLocationInfo(lat, lng) {
             const pt = turf.point([lng, lat]);
-            let prefName = null;
-            let muniName = null;
-
             if (muniGeoJsonData && muniGeoJsonData.features) {
                 for (const feature of muniGeoJsonData.features) {
                     try {
                         if (turf.booleanPointInPolygon(pt, feature)) {
-                            const p = feature.properties || {};
-                            prefName = p.N03_001 || null;
-                            muniName = ((p.N03_003 || "") + (p.N03_004 || "")).trim() || null;
+                            const props = feature.properties || {};
+                            const prefName = props.N03_001 || "";
+                            const muniName = (props.N03_003 || "") + (props.N03_004 || "");
                             return { prefName, muniName };
                         }
                     } catch (e) {}
                 }
             }
-
             if (prefGeoJsonData && prefGeoJsonData.features) {
                 for (const feature of prefGeoJsonData.features) {
                     try {
                         if (turf.booleanPointInPolygon(pt, feature)) {
-                            prefName = feature.properties.normalizedName || null;
-                            return { prefName, muniName: null };
+                            const props = feature.properties || {};
+                            return { prefName: props.normalizedName || "", muniName: "" };
                         }
                     } catch (e) {}
                 }
             }
-
-            return { prefName: null, muniName: null };
+            return { prefName: "", muniName: "" };
         }
 
-        function buildPopupContent(lat, lng, han, modernInfo) {
-            const coordStr = `北緯 ${lat.toFixed(3)}° / 東経 ${lng.toFixed(3)}°`;
-            const { prefName, muniName } = modernInfo;
+        // ============================================================================
+        // 6. 3時代統合ポップアップ生成＆UIコントロール制御
+        // ============================================================================
 
-            const prefHtml = prefName
-                ? `<span class="inline-flex items-center gap-1 font-bold text-rose-700 text-sm">
-                     <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"></path></svg>
-                     ${prefName}${muniName ? ` <span class="text-xs font-medium text-slate-700">${muniName}</span>` : ''}
-                   </span>`
-                : `<span class="text-slate-400 text-xs italic">海域・境界外</span>`;
+        /**
+         * 江戸時代の藩・令制国（旧国名）・現在の都道府県の3層統合ポップアップHTMLを生成
+         */
+        function buildPopupContent(lat, lng, han, kuni, modernInfo) {
+            const modernStr = modernInfo && modernInfo.prefName
+                ? `${modernInfo.prefName} ${modernInfo.muniName}`.trim()
+                : "海域・判定外エリア";
 
-            let hanHtml = '';
-            if (han) {
-                const badgeColor = CATEGORY_BADGE_COLORS[han.category] || "#059669";
-                hanHtml = `
-                    <div class="p-3.5 bg-amber-50/75 border-b border-slate-200">
-                        <div class="flex items-center justify-between gap-1 mb-1">
-                            <span class="text-[10px] font-bold tracking-wider uppercase text-amber-800">江戸時代の藩（独立領域）</span>
-                            <span class="text-[10px] text-white px-2 py-0.5 rounded-full font-medium" style="background-color: ${badgeColor};">
-                                ${han.category}
-                            </span>
-                        </div>
-                        <h3 class="font-serif-jp text-lg font-bold text-slate-900 leading-snug">${han.name}</h3>
-                        <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-600 mt-1 font-medium">
-                            <span>🏯 藩主: <strong class="text-slate-800">${han.lord}</strong></span>
-                            <span>🌾 石高: <strong class="text-slate-800">${han.kokudaka}</strong></span>
-                        </div>
-                        <p class="mt-2 text-xs text-slate-700 bg-white/95 p-2.5 rounded-lg border border-amber-200/80 leading-relaxed shadow-sm">
-                            ${han.feature}
-                        </p>
+            const kuniBlock = kuni ? `
+                <div class="bg-violet-50/90 border border-violet-200 rounded-lg p-2.5">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[10px] font-bold text-violet-700">📜 令制国（旧国名）</span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-violet-200/80 text-violet-900 font-bold">${kuni.gokishichido}</span>
                     </div>
-                `;
-            } else {
-                hanHtml = `
-                    <div class="p-3.5 bg-slate-50 border-b border-slate-200">
-                        <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400 block mb-0.5">江戸時代の領域</span>
-                        <h3 class="font-serif-jp text-base font-bold text-slate-600">
-                            ${prefName ? '中小藩・旗本領・幕府天領エリア' : '海域（藩エリア外）'}
-                        </h3>
-                        <p class="mt-1.5 text-xs text-slate-500 leading-relaxed">
-                            ${prefName
-                                ? '陸地上の詳細な行政区分エリアです。'
-                                : '海上の地点がクリックされました。陸地をクリックすると独立した藩名と都道府県名が表示されます。'}
-                        </p>
+                    <div class="mt-0.5 flex items-baseline gap-1.5">
+                        <span class="font-serif-jp font-bold text-sm text-violet-950">${kuni.name}</span>
+                        <span class="text-[10px] text-violet-700">（${kuni.reading}）</span>
                     </div>
-                `;
-            }
-
-            return `
-                <div class="font-sans text-slate-800">
-                    ${hanHtml}
-                    <div class="px-3.5 py-2.5 bg-white flex items-center justify-between gap-2">
-                        <div>
-                            <span class="text-[10px] text-slate-400 block">現在の行政区分</span>
-                            ${prefHtml}
-                        </div>
-                        <div class="text-right shrink-0">
-                            <span class="text-[9px] text-slate-400 font-mono block">${coordStr}</span>
-                        </div>
-                    </div>
+                    <p class="text-[11px] text-slate-700 mt-1 leading-relaxed">${kuni.feature}</p>
+                </div>
+            ` : `
+                <div class="bg-slate-50 border border-slate-200 rounded-lg p-2 text-[11px] text-slate-500">
+                    📜 令制国データなし（海域等）
                 </div>
             `;
-        }
 
-        // ============================================================================
-        // 6. UIコントロール・地方フィルター・テキスト検索
-        // ============================================================================
-        function updateHanJumpDropdown() {
-            const regionVal = document.getElementById('region-filter-select').value;
-            const searchVal = document.getElementById('han-search-input').value.trim().toLowerCase();
-            const jumpSelect = document.getElementById('han-jump-select');
+            const hanBadgeColor = han ? (CATEGORY_BADGE_COLORS[han.category] || "#059669") : "#64748b";
+            const hanBlock = han ? `
+                <div class="bg-amber-50/90 border border-amber-200 rounded-lg p-2.5">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[10px] font-bold text-amber-800">🏯 江戸時代の藩</span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded text-white font-bold" style="background:${hanBadgeColor};">${han.category}</span>
+                    </div>
+                    <div class="font-serif-jp font-bold text-base text-slate-900 mt-0.5">${han.name}</div>
+                    <div class="text-[11px] text-slate-700 mt-0.5 flex flex-wrap gap-x-2">
+                        <span><strong>藩主:</strong> ${han.lord}</span>
+                        <span><strong>石高:</strong> ${han.kokudaka}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-700 mt-1.5 pt-1.5 border-t border-amber-200/70 leading-relaxed">${han.feature}</p>
+                </div>
+            ` : `
+                <div class="bg-slate-50 border border-slate-200 rounded-lg p-2 text-[11px] text-slate-500">
+                    🏯 該当する藩領域データなし（海域等）
+                </div>
+            `;
 
-            const filtered = EDO_HAN_MASTER.filter(han => {
-                const matchRegion = (regionVal === "ALL") || (han.region === regionVal);
-                if (!matchRegion) return false;
-                if (!searchVal) return true;
-                return (
-                    han.name.toLowerCase().includes(searchVal) ||
-                    han.lord.toLowerCase().includes(searchVal) ||
-                    (han.prefName && han.prefName.toLowerCase().includes(searchVal))
-                );
-            });
-
-            jumpSelect.innerHTML = `<option value="">🏯 個別藩を選択（該当 ${filtered.length} 件）...</option>`;
-            filtered.forEach(han => {
-                const opt = document.createElement('option');
-                opt.value = han.id;
-                opt.textContent = `[${han.prefName}] ${han.name}（${han.lord}）`;
-                jumpSelect.appendChild(opt);
-            });
-        }
-
-        function setupUIControls() {
-            // 1. OpenStreetMap 表示ON/OFF
-            document.getElementById('layer-osm').addEventListener('change', (e) => {
-                if (e.target.checked) {
-                    map.addLayer(osmLayer);
-                    showToast("ベース地図 (OpenStreetMap) を表示しました");
-                } else {
-                    map.removeLayer(osmLayer);
-                    showToast("ベース地図を非表示にしました");
-                }
-            });
-
-            // 2. 江戸時代の藩ポリゴン 表示ON/OFF
-            document.getElementById('layer-han').addEventListener('change', (e) => {
+            return `
+                <div class="p-3 bg-white text-slate-800 space-y-2">
+                    <div class="flex items-center justify-between border-b border-slate-200 pb-1.5">
+                        <div>
+                            <span class="text-[10px] font-bold text-rose-600 block">📍 現在の所在地</span>
+                            <span class="font-bold text-sm text-slate-900">${modernStr}</span>
+                        </div>
+            // 2. 江戸時代の藩ポリゴン ON/OFF（藩名ラベルも連動）
+            const layerHanCheckbox = document.getElementById('layer-han');
+            const layerHanLabelsCheckbox = document.getElementById('layer-han-labels');
+            layerHanCheckbox.addEventListener('change', (e) => {
                 if (e.target.checked) {
                     map.addLayer(hanPolygonLayerGroup);
-                    if (document.getElementById('layer-han-labels').checked) {
+                    layerHanLabelsCheckbox.disabled = false;
+                    if (layerHanLabelsCheckbox.checked) {
                         map.addLayer(hanLabelLayerGroup);
                     }
-                    showToast("江戸時代の藩レイヤーを表示しました");
                 } else {
                     map.removeLayer(hanPolygonLayerGroup);
                     map.removeLayer(hanLabelLayerGroup);
-                    showToast("江戸時代の藩レイヤーを非表示にしました");
+                    layerHanLabelsCheckbox.disabled = true;
                 }
             });
 
-            // 2-b. 藩名ラベル 表示ON/OFF
-            document.getElementById('layer-han-labels').addEventListener('change', (e) => {
-                if (e.target.checked && document.getElementById('layer-han').checked) {
-                    map.addLayer(hanLabelLayerGroup);
-                    showToast("地図上の藩名ラベルを表示しました");
-                } else {
-                    map.removeLayer(hanLabelLayerGroup);
-                    showToast("地図上の藩名ラベルを非表示にしました");
-                }
-            });
-
-            // 3. 現在の都道府県 表示ON/OFF
-            document.getElementById('layer-pref').addEventListener('change', (e) => {
-                if (e.target.checked) {
-                    map.addLayer(prefLayerGroup);
-                    showToast("現在の都道府県境界を表示しました");
-                } else {
-                    map.removeLayer(prefLayerGroup);
-                    showToast("現在の都道府県境界を非表示にしました");
-                }
-            });
-
-            // 藩レイヤーの透明度スライダー
-            const opacitySlider = document.getElementById('han-opacity');
-            const opacityValLabel = document.getElementById('han-opacity-val');
-            opacitySlider.addEventListener('input', (e) => {
+            // 藩の不透明度スライダー
+            document.getElementById('han-opacity').addEventListener('input', (e) => {
                 currentFillOpacity = parseFloat(e.target.value);
-                opacityValLabel.textContent = `${Math.round(currentFillOpacity * 100)}%`;
+                document.getElementById('han-opacity-val').textContent = `${Math.round(currentFillOpacity * 100)}%`;
                 Object.keys(hanGeoJsonLayerMap).forEach(id => {
-                    const entry = hanGeoJsonLayerMap[id];
-                    const bonus = (id === selectedHanId) ? 0.28 : 0;
-                    entry.layer.setStyle({ fillOpacity: Math.min(0.9, currentFillOpacity + bonus) });
+                    const item = hanGeoJsonLayerMap[id];
+                    const isSel = (id === selectedHanId);
+                    item.layer.setStyle({
+                        fillOpacity: isSel ? Math.min(0.88, currentFillOpacity + 0.28) : currentFillOpacity
+                    });
                 });
             });
 
-            // 地方フィルター＆検索ボックス連動
-            const regionSelect = document.getElementById('region-filter-select');
-            const searchInput = document.getElementById('han-search-input');
-            const clearSearchBtn = document.getElementById('han-search-clear');
-
-            regionSelect.addEventListener('change', updateHanJumpDropdown);
-            searchInput.addEventListener('input', () => {
-                clearSearchBtn.classList.toggle('hidden', searchInput.value.length === 0);
-                updateHanJumpDropdown();
-            });
-            clearSearchBtn.addEventListener('click', () => {
-                searchInput.value = '';
-                clearSearchBtn.classList.add('hidden');
-                updateHanJumpDropdown();
-            });
-
-            // クイックジャンプ機能（選択藩の強調＋ズームイン＋詳細ポップアップ）
-            const jumpSelect = document.getElementById('han-jump-select');
-            jumpSelect.addEventListener('change', (e) => {
-                const hanId = e.target.value;
-                if (!hanId) return;
-                const targetHan = EDO_HAN_MASTER.find(h => h.id === hanId);
-                if (targetHan) {
-                    selectHanPolygon(hanId);
-                    map.flyTo(targetHan.center, 9, { duration: 1.1 });
-                    const modernInfo = findModernLocationInfo(targetHan.center[0], targetHan.center[1]);
-                    setTimeout(() => {
-                        L.popup({ maxWidth: 320, className: 'edo-modern-popup' })
-                            .setLatLng(targetHan.center)
-                            .setContent(buildPopupContent(targetHan.center[0], targetHan.center[1], targetHan, modernInfo))
-                            .openOn(map);
-                    }, 1150);
+            // 藩名ラベル ON/OFF（親レイヤーがONのときのみ反映）
+            layerHanLabelsCheckbox.addEventListener('change', (e) => {
+                if (e.target.checked && layerHanCheckbox.checked) {
+                    map.addLayer(hanLabelLayerGroup);
+                } else {
+                    map.removeLayer(hanLabelLayerGroup);
                 }
             });
 
-            // モバイル用パネル開閉ボタン
-            const toggleBtn = document.getElementById('toggle-panel-btn');
-            const controlPanel = document.getElementById('control-panel');
-            toggleBtn.addEventListener('click', () => {
-                controlPanel.classList.toggle('hidden');
-                controlPanel.classList.toggle('flex');
-                controlPanel.classList.toggle('top-44');
-                controlPanel.classList.toggle('top-3');
+            // 3. 令制国（旧国名）ポリゴン ON/OFF（旧国名ラベルも連動）
+            const layerKuniCheckbox = document.getElementById('layer-kuni');
+            const layerKuniLabelsCheckbox = document.getElementById('layer-kuni-labels');
+            layerKuniCheckbox.addEventListener('change', (e) => {
+                if (e.target.checked) {
+                    map.addLayer(kuniPolygonLayerGroup);
+                    layerKuniLabelsCheckbox.disabled = false;
+                    if (layerKuniLabelsCheckbox.checked) {
+                        map.addLayer(kuniLabelLayerGroup);
+                    }
+                } else {
+                    map.removeLayer(kuniPolygonLayerGroup);
+                    map.removeLayer(kuniLabelLayerGroup);
+                    layerKuniLabelsCheckbox.disabled = true;
+                }
             });
+
+            // 令制国の塗り濃度スライダー
+            document.getElementById('kuni-opacity').addEventListener('input', (e) => {
+                currentKuniOpacity = parseFloat(e.target.value);
+                document.getElementById('kuni-opacity-val').textContent = `${Math.round(currentKuniOpacity * 100)}%`;
+                Object.values(kuniGeoJsonLayerMap).forEach(item => {
+                    item.layer.setStyle({ fillOpacity: currentKuniOpacity });
+                });
+            });
+
+            // 旧国名ラベル ON/OFF（親レイヤーがONのときのみ反映）
+            layerKuniLabelsCheckbox.addEventListener('change', (e) => {
+                if (e.target.checked && layerKuniCheckbox.checked) {
+                    map.addLayer(kuniLabelLayerGroup);
+                } else {
+                    map.removeLayer(kuniLabelLayerGroup);
+                }
+            });
+
+            // 4. 現在の都道府県境界 ON/OFF
+            document.getElementById('layer-pref').addEventListener('change', (e) => {
+                if (e.target.checked) map.addLayer(prefLayerGroup);
+                else map.removeLayer(prefLayerGroup);
+            });
+
+            // 検索モード切替（藩 / 旧国名）
+            const modeHanBtn = document.getElementById('mode-han-btn');
+            const modeKuniBtn = document.getElementById('mode-kuni-btn');
+            modeHanBtn.addEventListener('click', () => {
+                currentSearchMode = 'han';
+                modeHanBtn.className = "text-[11px] font-bold py-1 rounded-md bg-amber-500 text-slate-950 shadow transition";
+                modeKuniBtn.className = "text-[11px] font-bold py-1 rounded-md text-slate-300 hover:text-white transition";
+                updateSearchFilterUI();
+            });
+            modeKuniBtn.addEventListener('click', () => {
+                currentSearchMode = 'kuni';
+                modeKuniBtn.className = "text-[11px] font-bold py-1 rounded-md bg-violet-500 text-white shadow transition";
+                modeHanBtn.className = "text-[11px] font-bold py-1 rounded-md text-slate-300 hover:text-white transition";
+                updateSearchFilterUI();
+            });
+
+            // フィルター＆検索入力イベント
+            const regionSelect = document.getElementById('region-filter-select');
+            const searchInput = document.getElementById('han-search-input');
+            const clearBtn = document.getElementById('han-search-clear');
+            const jumpSelect = document.getElementById('han-jump-select');
+
+            regionSelect.addEventListener('change', populateJumpOptions);
+            searchInput.addEventListener('input', () => {
+                clearBtn.classList.toggle('hidden', !searchInput.value);
+                populateJumpOptions();
+            });
+            clearBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                clearBtn.classList.add('hidden');
+                populateJumpOptions();
+            });
+
+            // ジャンプ先選択時の移動＆ポップアップ表示
+            jumpSelect.addEventListener('change', (e) => {
+                const val = e.target.value;
+                if (!val) return;
+
+                if (currentSearchMode === 'han') {
+                    const han = EDO_HAN_MASTER.find(h => h.id === val);
+                    if (han) {
+                        selectHanPolygon(han.id);
+                        map.flyTo(han.center, 9, { duration: 1.0 });
+                        const modernInfo = findModernLocationInfo(han.center[0], han.center[1]);
+                        const matchedKuni = findKuniAtLocation(han.center[0], han.center[1]);
+                        L.popup({ maxWidth: 340, className: 'edo-modern-popup' })
+                            .setLatLng(han.center)
+                            .setContent(buildPopupContent(han.center[0], han.center[1], han, matchedKuni, modernInfo))
+                            .openOn(map);
+                    }
+                } else {
+                    const kuni = RYOSEIKOKU_MASTER.find(k => k.id === val);
+                    if (kuni) {
+                        clearSelectedHanHighlight();
+                        map.flyTo(kuni.center, 8, { duration: 1.0 });
+                        const modernInfo = findModernLocationInfo(kuni.center[0], kuni.center[1]);
+                        const matchedHan = findHanAtLocation(kuni.center[0], kuni.center[1]);
+                        L.popup({ maxWidth: 340, className: 'edo-modern-popup' })
+                            .setLatLng(kuni.center)
+                            .setContent(buildPopupContent(kuni.center[0], kuni.center[1], matchedHan, kuni, modernInfo))
+                            .openOn(map);
+                    }
+                }
+            });
+        }
+
+        /**
+         * 検索モード（藩 / 旧国名）に応じてフィルター選択肢・プレースホルダーを更新
+         */
+        function updateSearchFilterUI() {
+            const regionSelect = document.getElementById('region-filter-select');
+            const searchInput = document.getElementById('han-search-input');
+
+            if (currentSearchMode === 'han') {
+                regionSelect.innerHTML = `
+                    <option value="ALL">全地方</option>
+                    <option value="北海道">北海道</option>
+                    <option value="東北">東北</option>
+                    <option value="関東">関東</option>
+                    <option value="中部">中部</option>
+                    <option value="近畿">近畿</option>
+                    <option value="中国">中国</option>
+                    <option value="四国">四国</option>
+                    <option value="九州">九州・沖縄</option>
+                `;
+                searchInput.placeholder = "藩名・大名・県名で検索...";
+            } else {
+                regionSelect.innerHTML = `
+                    <option value="ALL">五畿七道すべて</option>
+                    <option value="畿内">畿内</option>
+                    <option value="東海道">東海道</option>
+                    <option value="東山道">東山道</option>
+                    <option value="北陸道">北陸道</option>
+                    <option value="山陰道">山陰道</option>
+                    <option value="山陽道">山陽道</option>
+                    <option value="南海道">南海道</option>
+                    <option value="西海道">西海道</option>
+                    <option value="蝦夷地">蝦夷地</option>
+                    <option value="琉球国">琉球国</option>
+                `;
+                searchInput.placeholder = "旧国名・読み・県名で検索...";
+            }
+            populateJumpOptions();
+        }
+
+        /**
+         * 絞り込み条件に合致する藩または旧国名をセレクトボックスへ反映
+         */
+        function populateJumpOptions() {
+            const regionVal = document.getElementById('region-filter-select').value;
+            const query = document.getElementById('han-search-input').value.trim().toLowerCase();
+            const jumpSelect = document.getElementById('han-jump-select');
+
+            if (currentSearchMode === 'han') {
+                const filtered = EDO_HAN_MASTER.filter(h => {
+                    const matchRegion = (regionVal === 'ALL' || h.region === regionVal);
+                    const matchText = !query ||
+                        h.name.toLowerCase().includes(query) ||
+                        h.lord.toLowerCase().includes(query) ||
+                        h.prefName.toLowerCase().includes(query);
+                    return matchRegion && matchText;
+                });
+
+                jumpSelect.innerHTML = `<option value="">🏯 該当する藩を選択（${filtered.length}件）...</option>` +
+                    filtered.map(h => `<option value="${h.id}">${h.name}（${h.prefName}）</option>`).join('');
+            } else {
+                const filtered = RYOSEIKOKU_MASTER.filter(k => {
+                    const matchRegion = (regionVal === 'ALL' || k.gokishichido.includes(regionVal));
+                    const matchText = !query ||
+                        k.name.toLowerCase().includes(query) ||
+                        k.reading.toLowerCase().includes(query) ||
+                        k.prefName.toLowerCase().includes(query);
+                    return matchRegion && matchText;
+                });
+
+                jumpSelect.innerHTML = `<option value="">📜 該当する旧国名を選択（${filtered.length}件）...</option>` +
+                    filtered.map(k => `<option value="${k.id}">${k.name}［${k.gokishichido}］</option>`).join('');
+            }
         }
 
         let toastTimeout;
