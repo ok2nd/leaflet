@@ -142,15 +142,24 @@
 
     <!-- 左上：タイトル＆全国個別藩・令制国検索・フィルターパネル -->
     <div class="absolute top-3 left-3 z-[1000] flex flex-col gap-2 max-w-[calc(100vw-24px)] sm:w-80 pointer-events-none">
-        <div class="bg-slate-900/90 backdrop-blur-md text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700/80 pointer-events-auto">
+        <!-- 検索パネルを閉じている間だけ表示するボタン -->
+        <div id="search-panel-closed" class="hidden items-center gap-2 pointer-events-auto">
+            <button id="open-search-btn" type="button" class="bg-slate-900/90 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-xl border border-slate-700">
+                🔍 検索パネルを開く
+            </button>
+        </div>
+        <div id="search-panel" class="bg-slate-900/90 backdrop-blur-md text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700/80 pointer-events-auto">
             <div class="flex items-center justify-between gap-2">
                 <div>
                     <span class="text-[10px] tracking-widest uppercase text-amber-400 font-bold block">Historical Layers GIS</span>
                     <h1 class="font-serif-jp text-sm sm:text-base font-bold tracking-wide text-slate-50">江戸の藩 × 令制国 × 現代都道府県</h1>
                 </div>
-                <button id="toggle-panel-btn" class="sm:hidden bg-slate-800 hover:bg-slate-700 text-xs px-2.5 py-1.5 rounded-lg border border-slate-600">
-                    レイヤー
-                </button>
+                <div id="search-panel-buttons" class="flex items-center gap-1.5 shrink-0">
+                    <button id="toggle-panel-btn" class="sm:hidden bg-slate-800 hover:bg-slate-700 text-xs px-2.5 py-1.5 rounded-lg border border-slate-600">
+                        レイヤー
+                    </button>
+                    <button id="close-search-btn" type="button" title="検索パネルを閉じる" aria-label="検索パネルを閉じる" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 hover:text-white text-base leading-none">×</button>
+                </div>
             </div>
             <p class="text-[11px] text-slate-300 mt-1 leading-snug">藩・旧国名（五畿七道）・現代都道府県の3層を比較。クリックで3時代の対照を表示します。</p>
             
@@ -193,7 +202,7 @@
     </div>
 
     <!-- 右上：4層レイヤーコントロール＆透明度調整パネル -->
-    <div id="control-panel" class="hidden sm:flex flex-col gap-2 absolute top-3 right-3 z-[1000] w-[300px] max-w-[92vw] max-h-[calc(100vh-24px)] overflow-y-auto bg-white/95 backdrop-blur-md p-2.5 rounded-xl shadow-xl border border-slate-200 text-slate-800">
+    <div id="control-panel" class="hidden sm:flex flex-col gap-2 absolute top-3 right-3 z-[1000] w-[270px] max-w-[92vw] max-h-[calc(100vh-24px)] overflow-y-auto bg-white/95 backdrop-blur-md p-2.5 rounded-xl shadow-xl border border-slate-200 text-slate-800">
         <div class="flex items-center justify-between border-b border-slate-200 pb-2">
             <h2 class="font-bold text-sm flex items-center gap-1.5 text-slate-800">
                 <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path></svg>
@@ -2565,6 +2574,20 @@
                     controlPanel.classList.toggle('flex');
                 });
             }
+
+            // 左上の検索パネルを閉じる／開く
+            const searchPanel = document.getElementById('search-panel');
+            const searchClosed = document.getElementById('search-panel-closed');
+            const setSearchPanelOpen = (open) => {
+                searchPanel.classList.toggle('hidden', !open);
+                searchClosed.classList.toggle('hidden', open);
+                searchClosed.classList.toggle('flex', !open);
+                // 狭い画面用の「レイヤー」ボタンは、閉じている間も使えるように移す
+                if (open) document.getElementById('search-panel-buttons').prepend(toggleBtn);
+                else searchClosed.append(toggleBtn);
+            };
+            document.getElementById('close-search-btn').addEventListener('click', () => setSearchPanelOpen(false));
+            document.getElementById('open-search-btn').addEventListener('click', () => setSearchPanelOpen(true));
 
             // 1. ベース地図 (OSM) ON/OFF
             document.getElementById('layer-osm').addEventListener('change', (e) => {
