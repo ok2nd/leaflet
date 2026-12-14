@@ -225,9 +225,9 @@
                 </label>
                 <!-- 藩レイヤーの透明度スライダー -->
                 <div class="mt-1.5 pt-1.5 border-t border-amber-200/60 flex items-center gap-2">
-                    <span class="text-[10px] text-slate-600 whitespace-nowrap">不透明度:</span>
-                    <input type="range" id="han-opacity" min="0.05" max="0.9" step="0.05" value="0.50" class="w-full h-1.5 bg-amber-200 rounded-lg appearance-none cursor-pointer accent-amber-600">
-                    <span id="han-opacity-val" class="text-[10px] font-mono text-slate-700 w-7 text-right">50%</span>
+                    <span class="text-[10px] text-slate-600 whitespace-nowrap">境界線濃さ:</span>
+                    <input type="range" id="han-opacity" min="0.2" max="1.0" step="0.05" value="0.85" class="w-full h-1.5 bg-amber-200 rounded-lg appearance-none cursor-pointer accent-amber-600">
+                    <span id="han-opacity-val" class="text-[10px] font-mono text-slate-700 w-7 text-right">85%</span>
                 </div>
                 <!-- 藩名ラベル表示ON/OFF -->
                 <label class="mt-1.5 pt-1 border-t border-amber-200/60 flex items-center justify-between cursor-pointer">
@@ -243,16 +243,16 @@
                         <input type="checkbox" id="layer-kuni" checked class="w-4 h-4 text-violet-600 rounded focus:ring-violet-500 cursor-pointer">
                         <div>
                             <span class="font-bold text-slate-800 block">3. 令制国（旧国名・五畿七道）</span>
-                            <span class="text-[10px] text-slate-600">全国68か国＋蝦夷・琉球（紫紺国境）</span>
+                            <span class="text-[10px] text-slate-600">旧国ごとの色分け＆国境線</span>
                         </div>
                     </div>
-                    <span class="w-3.5 h-3.5 rounded-sm bg-violet-500/25 border-2 border-violet-700"></span>
+                    <span class="w-3.5 h-3.5 rounded-sm bg-gradient-to-tr from-rose-500 via-emerald-500 to-sky-500 border border-slate-700"></span>
                 </label>
                 <!-- 令制国レイヤーの透明度スライダー -->
                 <div class="mt-1.5 pt-1.5 border-t border-violet-200/60 flex items-center gap-2">
                     <span class="text-[10px] text-slate-600 whitespace-nowrap">塗り濃度:</span>
-                    <input type="range" id="kuni-opacity" min="0.0" max="0.7" step="0.05" value="0.15" class="w-full h-1.5 bg-violet-200 rounded-lg appearance-none cursor-pointer accent-violet-600">
-                    <span id="kuni-opacity-val" class="text-[10px] font-mono text-slate-700 w-7 text-right">15%</span>
+                    <input type="range" id="kuni-opacity" min="0.0" max="0.75" step="0.05" value="0.35" class="w-full h-1.5 bg-violet-200 rounded-lg appearance-none cursor-pointer accent-violet-600">
+                    <span id="kuni-opacity-val" class="text-[10px] font-mono text-slate-700 w-7 text-right">35%</span>
                 </div>
                 <!-- 旧国名ラベル表示ON/OFF -->
                 <label class="mt-1.5 pt-1 border-t border-violet-200/60 flex items-center justify-between cursor-pointer">
@@ -280,28 +280,28 @@
                 <span class="text-[10px] font-bold text-slate-500 block mb-1">江戸時代の藩（支配区分）</span>
                 <div class="grid grid-cols-2 gap-1 text-[10px]">
                     <div class="flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#7c3aed;"></span>
-                        <span>御三家・親藩</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#2563eb;"></span>
-                        <span>譜代大名</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#059669;"></span>
-                        <span>外様大名</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#d97706;"></span>
-                        <span>天領（幕府直轄）</span>
-                    </div>
+        <!-- 凡例（藩の境界線 & 令制国の国別色分け） -->
+        <div class="pt-1.5 border-t border-slate-200 space-y-1.5">
+            <div>
+                <span class="text-[10px] font-bold text-slate-500 block mb-1">江戸時代の藩（境界線のみ表示）</span>
+                <div class="flex items-center justify-between text-[10px] text-slate-700">
+                    <span class="flex items-center gap-1.5">
+                        <span class="w-3.5 h-0.5 bg-slate-800 inline-block"></span>
+                        <span>藩の境界線（色分けなし）</span>
+                    </span>
+                    <span class="text-[9px] text-slate-500">クリックで格付け表示</span>
                 </div>
             </div>
             <div class="pt-1 border-t border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 block mb-0.5">令制国（旧国名・五畿七道）</span>
+                <span class="text-[10px] font-bold text-slate-500 block mb-0.5">令制国（旧国名・国別色分け）</span>
                 <div class="flex items-center justify-between text-[10px] text-slate-600">
-                    <span class="flex items-center gap-1"><span class="w-3 h-0.5 border-t-2 border-dashed border-violet-700 inline-block"></span> 旧国境（紫紺一点鎖線）</span>
-                    <span class="px-1.5 py-0.2 bg-violet-100 text-violet-800 rounded-full font-serif-jp font-bold text-[9px]">〇〇国</span>
+                    <span class="flex items-center gap-1">
+                        <span class="w-2.5 h-2.5 rounded-sm bg-amber-400/70 border border-amber-700 inline-block"></span>
+                        <span class="w-2.5 h-2.5 rounded-sm bg-teal-400/70 border border-teal-700 inline-block"></span>
+                        <span class="w-2.5 h-2.5 rounded-sm bg-rose-400/70 border border-rose-700 inline-block"></span>
+                        <span class="ml-0.5">旧国ごとに色分け</span>
+                    </span>
+                    <span class="px-1.5 py-0.2 bg-slate-100 text-slate-800 rounded-full font-serif-jp font-bold text-[9px]">〇〇国</span>
                 </div>
             </div>
         </div>
@@ -1907,8 +1907,8 @@
         let hanGeoJsonLayerMap = {};  // han.id -> { layer, color, han }
         let kuniGeoJsonLayerMap = {}; // kuni.id -> { layer, kuni }
         let selectedHanId = null;     // 現在クリック選択されている藩ID
-        let currentFillOpacity = 0.50;
-        let currentKuniOpacity = 0.15;
+        let currentFillOpacity = 0.85; // 藩の境界線不透明度（塗りつぶしはなし）
+        let currentKuniOpacity = 0.35; // 令制国の塗り不透明度
         let currentSearchMode = 'han'; // 'han' | 'kuni'
 
         window.onload = function() {
@@ -2058,23 +2058,24 @@
 
                     const geoLayer = L.geoJSON(mergedFeature, {
                         style: {
-                            color: '#1e293b',        // 隣り合う藩の境界を明確にする濃紺ボーダー
-                            weight: 1.4,
-                            opacity: 0.75,
-                            fillColor: color,
-                            fillOpacity: currentFillOpacity
+                            color: '#0f172a',        // 藩の境界線のみを描画（色分けなし）
+                            weight: 1.6,
+                            opacity: currentFillOpacity,
+                            fill: false,
+                            fillOpacity: 0
                         }
                     });
 
-                    // 各独立藩ポリゴンに対するホバー強調＆クリック選択イベント
+                    // 各独立藩ポリゴンに対するホバー強調＆クリック選択イベント（境界線のみ強調）
                     geoLayer.on({
                         mouseover: function(e) {
                             if (selectedHanId !== han.id) {
                                 geoLayer.setStyle({
-                                    weight: 3.0,
-                                    color: '#f59e0b',
+                                    weight: 3.2,
+                                    color: '#ea580c',
                                     opacity: 1,
-                                    fillOpacity: Math.min(0.85, currentFillOpacity + 0.25)
+                                    fill: false,
+                                    fillOpacity: 0
                                 });
                                 geoLayer.bringToFront();
                             }
@@ -2082,10 +2083,11 @@
                         mouseout: function(e) {
                             if (selectedHanId !== han.id) {
                                 geoLayer.setStyle({
-                                    weight: 1.4,
-                                    color: '#1e293b',
-                                    opacity: 0.75,
-                                    fillOpacity: currentFillOpacity
+                                    weight: 1.6,
+                                    color: '#0f172a',
+                                    opacity: currentFillOpacity,
+                                    fill: false,
+                                    fillOpacity: 0
                                 });
                             }
                         },
@@ -2217,15 +2219,19 @@
                     mergedFeature.properties = { kuniId: kuni.id, kuniData: kuni };
                     builtKuniFeatures.push(mergedFeature);
 
-                    const hue = (265 + (idx * 17) % 40) % 360;
-                    const fillCol = `hsl(${hue}, 70%, 55%)`;
+                    // 隣接する令制国同士が見分けやすいよう、黄金角（137.5°）で色相を分散
+                    const hue = Math.round((idx * 137.508) % 360);
+                    const sat = 68 + ((idx * 7) % 16);
+                    const fillCol = `hsl(${hue}, ${sat}%, 58%)`;
+                    const borderCol = `hsl(${hue}, ${Math.min(88, sat + 10)}%, 32%)`;
 
                     const geoLayer = L.geoJSON(mergedFeature, {
                         style: {
-                            color: '#5b21b6',
+                            color: borderCol,
                             weight: 2.2,
-                            opacity: 0.85,
-                            dashArray: '6, 3, 1.5, 3',
+                            opacity: 0.9,
+                            dashArray: '5, 3',
+                            fill: true,
                             fillColor: fillCol,
                             fillOpacity: currentKuniOpacity
                         },
@@ -2326,27 +2332,33 @@
         // ============================================================================
 
         /**
-         * 市区町村の重心座標・自治体名から該当する江戸時代の藩を割り当て
+         * 自治体（または都道府県）の都道府県コード・重心座標・名称から合致する個別藩を割り当てる
          */
         function assignFeatureToHan(prefCode, lng, lat, muniName) {
-            const candidates = EDO_HAN_MASTER.filter(h => h.prefCodes.includes(prefCode));
+            if (!prefCode) return null;
+            const candidates = EDO_HAN_MASTER.filter(h => Array.isArray(h.prefCodes) && h.prefCodes.includes(prefCode));
             if (candidates.length === 0) return null;
             if (candidates.length === 1) return candidates[0];
 
             for (const cand of candidates) {
-                if (cand.match) {
-                    if (cand.match(lng, lat, muniName, prefCode)) {
-                        return cand;
+                if (typeof cand.match === 'function') {
+                    try {
+                        if (cand.match(lng, lat, muniName, prefCode)) {
+                            return cand;
+                        }
+                    } catch (e) {
+                        console.warn("Han match predicate error:", cand.id, e);
                     }
-                } else {
-                    return cand;
                 }
             }
-            return candidates[candidates.length - 1];
+
+            // 個別条件に一致しない場合は、同一県内の残余領域を担当する藩（match未定義の末尾候補）を返す
+            const fallback = candidates.find(c => typeof c.match !== 'function');
+            return fallback || candidates[candidates.length - 1];
         }
 
         /**
-         * クリック選択された藩ポリゴンを強調表示
+         * クリック選択された藩ポリゴンを強調表示（境界線のみ強調）
          */
         function selectHanPolygon(hanId) {
             clearSelectedHanHighlight();
@@ -2354,10 +2366,11 @@
             const entry = hanGeoJsonLayerMap[hanId];
             if (entry && entry.layer) {
                 entry.layer.setStyle({
-                    weight: 3.5,
-                    color: '#fbbf24',
+                    weight: 3.8,
+                    color: '#d97706',
                     opacity: 1,
-                    fillOpacity: Math.min(0.88, currentFillOpacity + 0.28)
+                    fill: false,
+                    fillOpacity: 0
                 });
                 entry.layer.bringToFront();
             }
@@ -2370,10 +2383,11 @@
             if (selectedHanId && hanGeoJsonLayerMap[selectedHanId]) {
                 const prev = hanGeoJsonLayerMap[selectedHanId];
                 prev.layer.setStyle({
-                    weight: 1.4,
-                    color: '#1e293b',
-                    opacity: 0.75,
-                    fillOpacity: currentFillOpacity
+                    weight: 1.6,
+                    color: '#0f172a',
+                    opacity: currentFillOpacity,
+                    fill: false,
+                    fillOpacity: 0
                 });
             }
             selectedHanId = null;
@@ -2504,6 +2518,34 @@
                             <span class="text-[10px] font-bold text-rose-600 block">📍 現在の所在地</span>
                             <span class="font-bold text-sm text-slate-900">${modernStr}</span>
                         </div>
+                        <span class="text-[10px] font-mono text-slate-400">${lat.toFixed(3)}, ${lng.toFixed(3)}</span>
+                    </div>
+                    ${hanBlock}
+                    ${kuniBlock}
+                </div>
+            `;
+        }
+
+        /**
+         * UIコントロール（4層レイヤー切替・透明度スライダー・検索・ジャンプ）のイベント初期化
+         */
+        function setupUIControls() {
+            // モバイル用パネル開閉ボタン
+            const toggleBtn = document.getElementById('toggle-panel-btn');
+            const controlPanel = document.getElementById('control-panel');
+            if (toggleBtn && controlPanel) {
+                toggleBtn.addEventListener('click', () => {
+                    controlPanel.classList.toggle('hidden');
+                    controlPanel.classList.toggle('flex');
+                });
+            }
+
+            // 1. ベース地図 (OSM) ON/OFF
+            document.getElementById('layer-osm').addEventListener('change', (e) => {
+                if (e.target.checked) map.addLayer(osmLayer);
+                else map.removeLayer(osmLayer);
+            });
+
             // 2. 江戸時代の藩ポリゴン ON/OFF（藩名ラベルも連動）
             const layerHanCheckbox = document.getElementById('layer-han');
             const layerHanLabelsCheckbox = document.getElementById('layer-han-labels');
@@ -2521,7 +2563,7 @@
                 }
             });
 
-            // 藩の不透明度スライダー
+            // 藩の境界線不透明度スライダー
             document.getElementById('han-opacity').addEventListener('input', (e) => {
                 currentFillOpacity = parseFloat(e.target.value);
                 document.getElementById('han-opacity-val').textContent = `${Math.round(currentFillOpacity * 100)}%`;
@@ -2529,7 +2571,9 @@
                     const item = hanGeoJsonLayerMap[id];
                     const isSel = (id === selectedHanId);
                     item.layer.setStyle({
-                        fillOpacity: isSel ? Math.min(0.88, currentFillOpacity + 0.28) : currentFillOpacity
+                        opacity: isSel ? 1 : currentFillOpacity,
+                        fill: false,
+                        fillOpacity: 0
                     });
                 });
             });
